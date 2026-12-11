@@ -6,6 +6,7 @@
 
 An accounts-payable inbox that books an invoice only when it is sure, and sends everything else to a person with the reason attached. Upload a PDF, a photo or plain text at **https://daniel-huette.repocity.io/idp/** and see the decision, the amounts, the summary and what this one document cost.
 
+![Demo: a photographed invoice is uploaded and booked](docs/demo.gif)
 
 **Measured on 100 documents:** the system in production booked **0 faulty invoices**, routed **100.0 %** correctly and costs **$1.31 per 1,000 documents**, 88 % less than Claude Sonnet alone for the same result. Claude Sonnet alone: 0 faulty bookings, 100.0 % correct, $10.79. Claude Haiku alone: 0 faulty bookings, 96.0 % correct, $0.54.
 

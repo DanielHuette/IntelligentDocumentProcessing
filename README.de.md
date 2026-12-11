@@ -6,6 +6,7 @@
 
 Ein Rechnungseingang, der nur bucht, was sicher stimmt, und alles andere mit Begründung an einen Menschen gibt. Unter **https://daniel-huette.repocity.io/idp/** lässt sich ein PDF, ein Foto oder Text hochladen; angezeigt werden Entscheidung, Beträge, Kurzfassung und was dieses eine Dokument gekostet hat.
 
+![Demo: eine abfotografierte Rechnung wird hochgeladen und gebucht](docs/demo.gif)
 
 **Gemessen an 100 Dokumenten:** Die Lösung im Betrieb hat **0 fehlerhafte Rechnungen gebucht**, **100,0 %** richtig entschieden und kostet **1,31 $ je 1.000 Dokumente**, 88 % weniger als Claude Sonnet allein bei gleichem Ergebnis. Claude Sonnet allein: 0 fehlerhaft gebucht, 100,0 % richtig, 10,79 $. Claude Haiku allein: 0 fehlerhaft gebucht, 96,0 % richtig, 0,54 $.
 

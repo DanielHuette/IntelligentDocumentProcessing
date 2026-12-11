@@ -275,9 +275,14 @@ async function loadFigures() {
   document.getElementById('kopfzahlen').innerHTML = tiles.join('');
 }
 
+const germanLabel = (label) => label
+  .replace(', unsure cases to ', ', unsichere Fälle an ')
+  .replace(' must both approve', ' müssen beide freigeben')
+  .replace(' and ', ' und ');
+
 function tableRows(rows, markKey) {
   const head = '<tr><th>System</th><th class="num">Richtig</th><th class="num">Fehlerhaft gebucht</th><th class="num">Unnötig geprüft</th><th class="num">Kosten je 1.000</th><th class="num">Antwortzeit</th></tr>';
-  return head + rows.map((m) => `<tr${m.key === markKey ? ' class="mark"' : ''}><td>${escape(m.label)}</td><td class="num">${percent(m.route_accuracy)}</td><td class="num">${m.wrongly_approved}</td><td class="num">${m.needless_reviews}</td><td class="num">${dollar(m.cost_per_1000_usd)}</td><td class="num">${(m.latency_p50_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s</td></tr>`).join('');
+  return head + rows.map((m) => `<tr${m.key === markKey ? ' class="mark"' : ''}><td>${escape(germanLabel(m.label))}</td><td class="num">${percent(m.route_accuracy)}</td><td class="num">${m.wrongly_approved}</td><td class="num">${m.needless_reviews}</td><td class="num">${dollar(m.cost_per_1000_usd)}</td><td class="num">${(m.latency_p50_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s</td></tr>`).join('');
 }
 
 async function loadMeasurement() {
