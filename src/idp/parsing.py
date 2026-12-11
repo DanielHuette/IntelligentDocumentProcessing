@@ -9,6 +9,7 @@ from idp.errors import ResponseFormatError
 from idp.vendors import VENDORS_BY_KEY
 
 _NUMBER = re.compile(r"-?[\d.,]+")
+THOUSANDS_GROUP_DIGITS = 3
 VALID_TYPES = frozenset(t.value for t in DocumentType)
 
 
@@ -20,19 +21,25 @@ def parse_amount(value: Any) -> Decimal | None:
     match = _NUMBER.search(str(value))
     if match is None:
         return None
-    text = match.group()
-    if "," in text and "." in text:
-        text = (
-            text.replace(".", "").replace(",", ".")
-            if text.rfind(",") > text.rfind(".")
-            else text.replace(",", "")
-        )
-    elif "," in text:
-        text = text.replace(",", ".")
     try:
-        return Decimal(text).quantize(Decimal("0.01"))
+        return Decimal(_plain_number(match.group())).quantize(Decimal("0.01"))
     except InvalidOperation:
         return None
+
+
+def _plain_number(text: str) -> str:
+    if "," in text and "." in text:
+        decimal_mark: str | None = "," if text.rfind(",") > text.rfind(".") else "."
+    elif "," in text or "." in text:
+        mark = "," if "," in text else "."
+        last_group = text.rsplit(mark, 1)[1]
+        is_grouping = text.count(mark) > 1 or len(last_group) == THOUSANDS_GROUP_DIGITS
+        decimal_mark = None if is_grouping else mark
+    else:
+        decimal_mark = None
+    grouping_marks = {",", "."} - {decimal_mark}
+    digits = "".join(char for char in text if char not in grouping_marks)
+    return digits.replace(decimal_mark, ".") if decimal_mark else digits
 
 
 def _probability(value: Any) -> float:

@@ -6,7 +6,7 @@ main() {
   code="$root/code"
   state="$root/zustand"
   env_file=/root/.env
-  decision_files=(src/idp/prompts.py src/idp/rules.py src/idp/systems.py src/idp/parsing.py data/quality.jsonl results/quality_baseline.json)
+  decision_files=(src/idp/prompts.py src/idp/rules.py src/idp/systems.py src/idp/parsing.py src/idp/workflow.py data/quality.jsonl results/quality_baseline.json)
 
   mkdir -p "$state"
   cd "$code"

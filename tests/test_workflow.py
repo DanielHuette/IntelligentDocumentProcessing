@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 from dataclasses import asdict
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -11,13 +12,14 @@ import pytest
 
 from idp.cli import main
 from idp.domain import Classification
-from idp.parsing import extraction_from_payload
+from idp.parsing import extraction_from_payload, parse_amount
 from idp.rules import gate, needs_second_opinion
 from idp.samples import FRESH_NUMBERS
 from idp.workflow import (
     CHECK_WORKFLOW_ID,
     MAX_CHARACTERS,
     MAX_UPLOAD_BYTES,
+    RESPONSE_JS,
     build_workflows,
     check_workflow,
     gate_js,
@@ -107,6 +109,45 @@ def test_javascript_gate_matches_python(
     assert javascript["route"] == python.route.value
     assert javascript["reasons"] == list(python.reasons)
     assert javascript["second"] == needs_second_opinion(python)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js not installed")
+@pytest.mark.parametrize(
+    "raw",
+    ["1.234", "1,234", "1.234.567", "1.23", "12,3456", "1,234,567.89", "1.234,56 €", "-12.40"],
+)
+def test_javascript_reads_amounts_like_python(raw: str) -> None:
+    javascript = run_node(
+        gate_js() + f"\nconsole.log(JSON.stringify(parseAmount({json.dumps(raw)})));"
+    )
+    assert Decimal(str(javascript)).quantize(Decimal("0.01")) == parse_amount(raw)
+
+
+RESPONSE_HARNESS = """
+const respond = new Function('$', '$input', CODE);
+const row = ROW;
+const items = respond(() => ({ first: () => ({ json: { row } }) }), { first: () => ({}) });
+console.log(JSON.stringify(items[0].json.reasons));
+"""
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js not installed")
+def test_review_reasons_are_shown_in_german() -> None:
+    classification = Classification("invoice", 0.70, "telekom", 0.6, 0.3)
+    extraction = extraction_from_payload(
+        {"invoice_number": "1", "net": 100, "tax_rate": 19, "tax": 19, "gross": 128, "summary": ""}
+    )
+    reasons = list(gate(classification, extraction, set()).reasons)
+    row = {"status": "needs_review", "review_reasons": reasons, "document_type": "invoice"}
+    script = RESPONSE_HARNESS.replace("CODE", json.dumps(RESPONSE_JS)).replace(
+        "ROW", json.dumps(row)
+    )
+    assert run_node(script) == [
+        "Sicherheit bei der Dokumentart 0.70",
+        "Sicherheit beim Lieferanten 0.60",
+        "Pflichtangaben der Rechnung unvollständig (Wahrscheinlichkeit 0.30)",
+        "Netto 100.00 + Steuer 19.00 ergibt nicht Brutto 128.00",
+    ]
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js not installed")

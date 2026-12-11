@@ -5,6 +5,7 @@ import uuid
 from typing import Any
 
 from idp.domain import UNKNOWN_VENDOR, DocumentType
+from idp.parsing import THOUSANDS_GROUP_DIGITS
 from idp.prompts import IMAGE_INSTRUCTION, system_prompt
 from idp.rules import (
     ALLOWED_TAX_RATES,
@@ -44,25 +45,32 @@ const THRESHOLD = __THRESHOLD__;
 const ALLOWED_RATES = __RATES__;
 const SUM_TOLERANCE_CENTS = __SUM_CENTS__;
 const TAX_TOLERANCE_CENTS = __TAX_CENTS__;
+const THOUSANDS_GROUP_DIGITS = __THOUSANDS_GROUP_DIGITS__;
 const SOFT_REASON_PREFIXES = __SOFT__;
 const UNKNOWN_VENDOR = __UNKNOWN__;
 const VENDOR_KEYS = __VENDOR_KEYS__;
 const DOCUMENT_TYPES = __TYPES__;
+
+function plainNumber(text) {
+  let decimalMark = null;
+  if (text.includes(',') && text.includes('.')) {
+    decimalMark = text.lastIndexOf(',') > text.lastIndexOf('.') ? ',' : '.';
+  } else if (text.includes(',') || text.includes('.')) {
+    const mark = text.includes(',') ? ',' : '.';
+    const groups = text.split(mark);
+    const isGrouping = groups.length > 2 || groups[groups.length - 1].length === THOUSANDS_GROUP_DIGITS;
+    decimalMark = isGrouping ? null : mark;
+  }
+  const digits = [...text].filter((char) => !((char === ',' || char === '.') && char !== decimalMark)).join('');
+  return decimalMark ? digits.replace(decimalMark, '.') : digits;
+}
 
 function parseAmount(value) {
   if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
   if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value * 100) / 100 : null;
   const match = String(value).match(/-?[0-9.,]+/);
   if (!match) return null;
-  let text = match[0];
-  if (text.includes(',') && text.includes('.')) {
-    text = text.lastIndexOf(',') > text.lastIndexOf('.')
-      ? text.replace(/\\./g, '').replace(',', '.')
-      : text.replace(/,/g, '');
-  } else if (text.includes(',')) {
-    text = text.replace(',', '.');
-  }
-  const number = Number(text);
+  const number = Number(plainNumber(match[0]));
   return Number.isFinite(number) ? Math.round(number * 100) / 100 : null;
 }
 
@@ -329,6 +337,8 @@ const LABELS = {
   'document type is': 'Dokumentart ist',
   'not invoice': 'keine Rechnung',
   'vendor is not in master data': 'Lieferant steht nicht in den Stammdaten',
+  'document type confidence': 'Sicherheit bei der Dokumentart',
+  'vendor confidence': 'Sicherheit beim Lieferanten',
   'mandatory invoice fields incomplete': 'Pflichtangaben der Rechnung unvollständig',
   'invoice number missing': 'Rechnungsnummer fehlt',
   'is not a German VAT rate': 'ist kein deutscher Umsatzsteuersatz',
@@ -530,6 +540,7 @@ def gate_js() -> str:
             "RATES": sorted(int(rate * 100) for rate in ALLOWED_TAX_RATES),
             "SUM_CENTS": int(SUM_TOLERANCE * 100),
             "TAX_CENTS": int(TAX_TOLERANCE * 100),
+            "THOUSANDS_GROUP_DIGITS": THOUSANDS_GROUP_DIGITS,
             "SOFT": list(SOFT_REASON_PREFIXES),
             "UNKNOWN": UNKNOWN_VENDOR,
             "VENDOR_KEYS": [vendor.key for vendor in VENDORS],
