@@ -5,4 +5,4 @@ After=network-online.target docker.service
 [Service]
 Type=oneshot
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
-ExecStart=/opt/privat/idp/code/deploy/aktualisieren.sh
+ExecStart=/bin/bash /opt/privat/idp/code/deploy/aktualisieren.sh
