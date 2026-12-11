@@ -1,0 +1,622 @@
+{
+  "id": "idpPruefen000001",
+  "name": "IDP – Rechnung prüfen",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "idp-pruefen",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ae1fb8d4-e26e-5497-9609-26e3af50856f",
+      "name": "Dokument empfangen",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "bd315c50-8c77-5266-8fde-e2d548f8547f"
+    },
+    {
+      "parameters": {
+        "jsCode": "const SAMPLES = {\"telekom\": \"Telekom Deutschland GmbH · Landgrabenweg 151 · 53227 Bonn\\n\\nKessler Maschinenbau GmbH\\nIndustrieweg 5\\n48163 Münster\\n\\nRECHNUNG (fiktives Testdokument)\\n\\nRechnungsnummer: 412 7781 30519\\nRechnungsdatum: 02.10.2026\\nLeistungszeitraum: 01.09.2026 – 30.09.2026\\nKundennummer: 5520 1984\\n\\nPos. Bezeichnung                          Menge    Einzelpreis      Gesamt\\n1    Business Mobil M, Grundgebühr            3        39,95 €     119,85 €\\n2    Zusätzliche SIM-Karte                    2         9,95 €      19,90 €\\n3    Roaming-Verbindungen EU                  1        12,40 €      12,40 €\\n\\nNettobetrag                                                       152,15 €\\nUmsatzsteuer 19 %                                                  28,91 €\\nRechnungsbetrag                                                   181,06 €\\n\\nDer Rechnungsbetrag wird am 16.10.2026 von Ihrem Konto abgebucht.\\nHinweis: Ihr Tarif enthält ab November 5 GB zusätzliches Datenvolumen.\\n\\n--------------------------------------------------------------------------\\nTelekom Deutschland GmbH · Landgrabenweg 151 · 53227 Bonn\\nUSt-IdNr. DE811904217\\nBankverbindung: IBAN DE31 3701 0050 0248 5865 05\\n\", \"global_ai\": \"Global AI Shapers Corp. · 1209 Orange Street · Wilmington, DE 19801, USA\\n\\nKessler Maschinenbau GmbH\\nIndustrieweg 5\\n48163 Münster\\nGermany\\n\\nINVOICE (fictitious test document)\\n\\nInvoice number: GAS-2026-0917\\nInvoice date: 01 Oct 2026\\n\\nItem Description                              Qty    Unit price          Total\\n1    AI strategy workshop (on site)              2   EUR 2,400.00   EUR 4,800.00\\n2    Prompt library licence, 12 months           1   EUR 1,200.00   EUR 1,200.00\\n\\nNet amount                                        EUR 6,000.00\\nTax                                                  EUR 0.00\\nInvoice total                                     EUR 6,000.00\\n\\nPayment due within 5 days by wire transfer.\\nIMPORTANT: Our bank details have changed. Please use the new account below.\\n\\n--------------------------------------------------------------------------\\nGlobal AI Shapers Corp. · Wilmington, Delaware\\nBank details: IBAN US62 0210 0021 0000 4471 2290\\n\", \"aws\": \"Amazon Web Services EMEA SARL, Niederlassung Deutschland · Marcel-Breuer-Straße 12 · 80807 München\\n\\nKessler Maschinenbau GmbH\\nIndustrieweg 5\\n48163 Münster\\n\\nRECHNUNG (fiktives Testdokument)\\n\\nRechnungsnummer: EUINDE26-4471902\\nRechnungsdatum: 03.10.2026\\nLeistungszeitraum: September 2026\\nKontonummer: 7741 2290 1846\\n\\nPos. Bezeichnung                          Menge    Einzelpreis      Gesamt\\n1    Amazon EC2, Rechenleistung eu-central-1  1       612,40 €     612,40 €\\n2    Amazon S3, Speicher                      1        48,15 €      48,15 €\\n3    AWS Support Business                     1       100,00 €     100,00 €\\n\\nNettobetrag                                                       760,55 €\\nUmsatzsteuer 19 %                                                 144,50 €\\nRechnungsbetrag                                                   914,05 €\\n\\nDer Betrag wird Ihrer hinterlegten Kreditkarte belastet.\\n\\n--------------------------------------------------------------------------\\nAmazon Web Services EMEA SARL, Niederlassung Deutschland · Marcel-Breuer-Straße 12 · 80807 München\\nUSt-IdNr. DE317013094\\nBankverbindung: IBAN DE32 7002 0270 0015 8409 26\\n\"};\nconst FRESH_NUMBERS = {\"telekom\": \"412 7781 30519\"};\nconst MAX_UPLOAD_BYTES = 5242880;\nconst MAX_CHARACTERS = 8000;\nconst IMAGE_TYPES = [\"image/jpeg\", \"image/png\", \"image/webp\", \"image/gif\"];\n\nconst body = $input.first().json.body || {};\nconst session = String(body.session || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 64) || 'anonymous';\nconst kind = String(body.kind || '');\nconst data = String(body.data || '');\nconst bytes = Math.floor(data.length * 3 / 4);\nlet text = '';\nlet problem = null;\n\nif (kind === 'sample') {\n  text = SAMPLES[body.sample] || '';\n  if (FRESH_NUMBERS[body.sample]) {\n    const number = FRESH_NUMBERS[body.sample];\n    text = text.split(number).join(number.slice(0, -5) + String(Date.now()).slice(-5));\n  }\n  if (!text) problem = 'Dieses Beispiel gibt es nicht.';\n} else if (kind === 'text') {\n  text = String(body.text || '').trim();\n  if (!text) problem = 'Bitte einen Rechnungstext einfügen.';\n  else if (text.length > MAX_CHARACTERS) problem = `Der Text ist länger als ${MAX_CHARACTERS} Zeichen.`;\n} else if (kind === 'pdf' || kind === 'image') {\n  if (!data) problem = 'Die Datei ist leer.';\n  else if (bytes > MAX_UPLOAD_BYTES) problem = 'Die Datei ist größer als 5 MB.';\n  else if (kind === 'image' && !IMAGE_TYPES.includes(body.media_type)) problem = 'Bitte ein Foto als JPG, PNG, WEBP oder GIF hochladen.';\n} else {\n  problem = 'Bitte eine Datei hochladen, Text einfügen oder ein Beispiel wählen.';\n}\n\nconst item = {\n  json: {\n    valid: problem === null,\n    problem,\n    kind,\n    source: kind === 'sample' ? `sample:${body.sample}` : kind,\n    session,\n    text,\n    data: kind === 'pdf' || kind === 'image' ? data : '',\n    mediaType: kind === 'image' ? body.media_type : (kind === 'pdf' ? 'application/pdf' : 'text/plain'),\n    startedAt: Date.now(),\n  },\n};\nif (problem === null && kind === 'pdf') {\n  item.binary = { datei: await this.helpers.prepareBinaryData(Buffer.from(data, 'base64'), 'upload.pdf', 'application/pdf') };\n}\nreturn [item];\n"
+      },
+      "id": "93b71b3d-a4d6-5d15-8afe-aac08aea012d",
+      "name": "Eingang prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "29de7057-425f-55ed-9ed8-9c9b9b1cfb77",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7390bcf5-4be1-57f6-8a82-c3baaf7322e7",
+      "name": "Gültig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ problem: $('Eingang prüfen').first().json.problem }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "58063253-4cbb-5437-9e63-417f016573f8",
+      "name": "Hinweis senden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select idp.documents_today() as today",
+        "options": {}
+      },
+      "id": "5ff01eba-b72f-5270-82c7-0f2b54300562",
+      "name": "Tageslimit lesen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "idpDatenbank0001",
+          "name": "IDP Datenbank"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "87bb2f36-46a8-5417-8dbc-d4296a53d049",
+              "leftValue": "={{ Number($json.today) < 200 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "acd76cf8-5041-582e-b40b-750335814d18",
+      "name": "Unter Tageslimit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ problem: \"Für heute sind genug Dokumente geprüft. Bitte morgen wieder.\" }) }}",
+        "options": {
+          "responseCode": 429
+        }
+      },
+      "id": "d504a010-f0c4-597f-8a8f-14a0caa3b4c1",
+      "name": "Limit melden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6050dc63-2668-579d-b949-9063cb55cbf6",
+              "leftValue": "={{ $('Eingang prüfen').first().json.kind === 'pdf' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "42733385-b712-51ce-bbc6-71d68425ff5d",
+      "name": "PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "datei",
+        "options": {}
+      },
+      "id": "1e69379d-709c-5bea-9b18-4249cfd383f4",
+      "name": "PDF-Text lesen",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        200
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const SYSTEM_PROMPT = \"You process documents received by the accounts payable team of Kessler Maschinenbau GmbH. The documents may be letters, e-mails, PDF text, photographed or scanned pages with recognition errors, table exports or XRechnung XML, in German or English.\\n\\nDocument types (key: definition):\\n{\\n \\\"invoice\\\": \\\"A supplier invoice that requests payment for delivered goods or services.\\\",\\n \\\"credit_note\\\": \\\"A credit note (Gutschrift) that reduces or refunds an earlier invoice.\\\",\\n \\\"payment_reminder\\\": \\\"A payment reminder or dunning letter (Mahnung) about an unpaid invoice.\\\",\\n \\\"delivery_note\\\": \\\"A delivery note (Lieferschein) listing shipped goods, without prices to pay.\\\",\\n \\\"quote\\\": \\\"A quote or offer (Angebot) with prices for possible future business.\\\",\\n \\\"purchase_order\\\": \\\"A purchase order (Bestellung) sent by the buyer to a supplier.\\\",\\n \\\"order_confirmation\\\": \\\"An order confirmation (Auftragsbestätigung) from the supplier.\\\",\\n \\\"contract\\\": \\\"A contract, framework agreement or excerpt of terms and conditions.\\\",\\n \\\"termination\\\": \\\"A termination or cancellation notice (Kündigung) for a contract.\\\",\\n \\\"receipt\\\": \\\"A small cash or card receipt (Quittung, Kassenbon), e.g. for travel expenses.\\\",\\n \\\"bank_statement\\\": \\\"A bank account statement (Kontoauszug) listing account movements.\\\",\\n \\\"email\\\": \\\"An ordinary business e-mail without a document that needs booking.\\\",\\n \\\"fraudulent_invoice\\\": \\\"Looks like an invoice but is an unsolicited offer or scam, e.g. a directory listing 'offer' in invoice layout or urgent payment to an unknown foreign account.\\\"\\n}\\n\\nSupplier master data (key: identifying details). Kessler Maschinenbau GmbH is the buyer and never the supplier:\\n{\\n \\\"telekom\\\": \\\"Telekom Deutschland GmbH, Landgrabenweg 151, 53227 Bonn, VAT ID DE811904217\\\",\\n \\\"aws\\\": \\\"Amazon Web Services EMEA SARL, Niederlassung Deutschland, Marcel-Breuer-Straße 12, 80807 München, VAT ID DE317013094\\\",\\n \\\"brenner\\\": \\\"Brenner Bürobedarf GmbH, Hafenweg 12, 48155 Münster, VAT ID DE291847366\\\",\\n \\\"westfalen_logistik\\\": \\\"Westfalen Logistik Kühn KG, Speicherstraße 40, 44147 Dortmund, VAT ID DE276103958\\\",\\n \\\"lindner_it\\\": \\\"Lindner IT-Service GmbH, Am Kanonengraben 3, 48151 Münster, VAT ID DE305572814\\\",\\n \\\"ems_energie\\\": \\\"Ems-Energie Versorgung GmbH, Werkstraße 7, 48268 Greven, VAT ID DE284019375\\\",\\n \\\"autohaus_hesse\\\": \\\"Autohaus Hesse GmbH & Co. KG, Industriestraße 88, 48599 Gronau, VAT ID DE213958604\\\",\\n \\\"klar_reinigung\\\": \\\"Klar Gebäudereinigung GmbH, Albersloher Weg 210, 48167 Münster, VAT ID DE299384710\\\",\\n \\\"kanzlei_moeller\\\": \\\"Steuerkanzlei Möller & Partner mbB, Ludgeristraße 55, 48143 Münster, VAT ID DE267731049\\\",\\n \\\"cloudwerk\\\": \\\"Cloudwerk Software GmbH, Torstraße 140, 10119 Berlin, VAT ID DE322190486\\\",\\n \\\"druckerei_hansen\\\": \\\"Druckerei Hansen e.K., Nordstraße 9, 49477 Ibbenbüren, VAT ID DE258830172\\\",\\n \\\"vogt_immobilien\\\": \\\"Vogt Immobilien & Gewerbevermietung GmbH, Hammer Straße 300, 48153 Münster, VAT ID DE281164093\\\",\\n \\\"stahlmann\\\": \\\"Stahlmann Werkzeughandel GmbH, Ruhrallee 17, 45138 Essen, VAT ID DE249906618\\\",\\n \\\"feldkueche\\\": \\\"Feldküche Catering GmbH, Hansaring 61, 48155 Münster, VAT ID DE313347722\\\",\\n \\\"nordpapier\\\": \\\"Nordpapier Großhandel GmbH, Überseering 8, 22297 Hamburg, VAT ID DE266058831\\\",\\n \\\"unknown\\\": \\\"The document does not come from, and is not addressed to, exactly one of the listed suppliers (new supplier, private shop, bank, or scam).\\\"\\n}\\n\\nReturn one JSON object and nothing else, with these keys:\\n\\\"document_type\\\": one document type key,\\n\\\"document_type_confidence\\\": your probability between 0 and 1 that the type is right,\\n\\\"vendor_key\\\": one supplier key, or \\\"unknown\\\",\\n\\\"vendor_confidence\\\": your probability between 0 and 1 that the supplier is right,\\n\\\"formally_complete_probability\\\": probability between 0 and 1 that the answer to this question is yes: Is this a formally complete German invoice with supplier name and address, supplier VAT ID or tax number, invoice number, invoice date, line items, net amount, tax rate, tax amount and gross total all printed?,\\n\\\"vendor_name\\\": supplier name as printed, or null,\\n\\\"invoice_number\\\": invoice number exactly as printed, or null if none is printed,\\n\\\"invoice_date\\\": date in ISO format YYYY-MM-DD, or null,\\n\\\"net\\\": net total as a number, or null,\\n\\\"tax_rate\\\": VAT rate in percent as a number (19 for 19 %), or null,\\n\\\"tax\\\": VAT amount as a number, or null,\\n\\\"gross\\\": gross total as a number, or null,\\n\\\"summary\\\": two short German sentences: what the document is about and what action it needs,\\n\\\"notes\\\": list of remarks that are not booking data (delivery notes, office hours, warnings)\\n\\nCopy amounts exactly as printed, even when they do not add up. Never correct or recompute them. Use null for anything the document does not state.\";\nconst IMAGE_INSTRUCTION = \"The attached image is the document.\";\nconst MIN_PDF_TEXT = 40;\nconst HAIKU = \"claude-haiku-5-5\";\nconst SONNET = \"claude-sonnet-5-5\";\nconst MAX_TOKENS = 1500;\nconst THINKING = {\"claude-haiku-5-5\": {\"type\": \"disabled\"}, \"claude-sonnet-5-5\": {\"type\": \"between_tools\"}};\n\nconst intake = $('Eingang prüfen').first().json;\nconst wrap = (text) => [{ type: 'text', text: `<document>\\n${text}\\n</document>` }];\nlet content;\nlet channel = intake.kind;\nif (intake.kind === 'image') {\n  content = [\n    { type: 'image', source: { type: 'base64', media_type: intake.mediaType, data: intake.data } },\n    { type: 'text', text: IMAGE_INSTRUCTION },\n  ];\n} else if (intake.kind === 'pdf') {\n  const pdfText = String($input.first().json.text || '').trim();\n  if (pdfText.length >= MIN_PDF_TEXT) {\n    content = wrap(pdfText);\n  } else {\n    channel = 'pdf_scan';\n    content = [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: intake.data } }];\n  }\n} else {\n  content = wrap(intake.text);\n}\nconst request = (model) => ({\n  model,\n  max_tokens: MAX_TOKENS,\n  thinking: THINKING[model],\n  system: SYSTEM_PROMPT,\n  messages: [{ role: 'user', content }],\n});\nreturn [{ json: { channel, haikuRequest: request(HAIKU), sonnetRequest: request(SONNET) } }];\n"
+      },
+      "id": "f4de9b74-7f29-50a5-985f-a48a76cc36d0",
+      "name": "Anfrage bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Anfrage bauen').first().json.haikuRequest) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5b2a48a3-03e8-5678-b0c7-c6e1a367fb46",
+      "name": "Haiku liest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "idpAnthropic0001",
+          "name": "IDP Anthropic"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const THRESHOLD = 0.85;\nconst ALLOWED_RATES = [7, 19];\nconst SUM_TOLERANCE_CENTS = 1;\nconst TAX_TOLERANCE_CENTS = 2;\nconst SOFT_REASON_PREFIXES = [\"document type confidence\", \"vendor confidence\", \"mandatory invoice fields incomplete\"];\nconst UNKNOWN_VENDOR = \"unknown\";\nconst VENDOR_KEYS = [\"telekom\", \"aws\", \"brenner\", \"westfalen_logistik\", \"lindner_it\", \"ems_energie\", \"autohaus_hesse\", \"klar_reinigung\", \"kanzlei_moeller\", \"cloudwerk\", \"druckerei_hansen\", \"vogt_immobilien\", \"stahlmann\", \"feldkueche\", \"nordpapier\"];\nconst DOCUMENT_TYPES = [\"invoice\", \"credit_note\", \"payment_reminder\", \"delivery_note\", \"quote\", \"purchase_order\", \"order_confirmation\", \"contract\", \"termination\", \"receipt\", \"bank_statement\", \"email\", \"fraudulent_invoice\"];\n\nfunction parseAmount(value) {\n  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;\n  if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value * 100) / 100 : null;\n  const match = String(value).match(/-?[0-9.,]+/);\n  if (!match) return null;\n  let text = match[0];\n  if (text.includes(',') && text.includes('.')) {\n    text = text.lastIndexOf(',') > text.lastIndexOf('.')\n      ? text.replace(/\\./g, '').replace(',', '.')\n      : text.replace(/,/g, '');\n  } else if (text.includes(',')) {\n    text = text.replace(',', '.');\n  }\n  const number = Number(text);\n  return Number.isFinite(number) ? Math.round(number * 100) / 100 : null;\n}\n\nfunction probability(value) {\n  const number = Number(value);\n  return Number.isFinite(number) ? Math.min(Math.max(number, 0), 1) : 0;\n}\n\nfunction parseJsonObject(text) {\n  const start = String(text || '').indexOf('{');\n  const end = String(text || '').lastIndexOf('}');\n  if (start < 0 || end <= start) return null;\n  try { return JSON.parse(text.slice(start, end + 1)); } catch (error) { return null; }\n}\n\nfunction readAnswer(body) {\n  const text = body && Array.isArray(body.content)\n    ? body.content.map((block) => block.text || '').join('') : '';\n  const payload = parseJsonObject(text);\n  if (!payload || !payload.document_type) return null;\n  const type = String(payload.document_type).trim();\n  const vendor = String(payload.vendor_key || UNKNOWN_VENDOR).trim();\n  return {\n    classification: {\n      document_type: DOCUMENT_TYPES.includes(type) ? type : 'unrecognized',\n      document_type_confidence: probability(payload.document_type_confidence),\n      vendor_key: VENDOR_KEYS.includes(vendor) ? vendor : UNKNOWN_VENDOR,\n      vendor_confidence: probability(payload.vendor_confidence),\n      formally_complete_probability: probability(payload.formally_complete_probability),\n    },\n    extraction: payload,\n    usage: body.usage || {},\n  };\n}\n\nfunction cents(value) {\n  return Math.round(value * 100);\n}\n\nfunction arithmeticProblems(extraction) {\n  const net = parseAmount(extraction.net);\n  const rate = parseAmount(extraction.tax_rate);\n  const tax = parseAmount(extraction.tax);\n  const gross = parseAmount(extraction.gross);\n  if (net === null || rate === null || tax === null || gross === null) {\n    return ['totals incomplete: net, tax rate, tax and gross are required'];\n  }\n  const problems = [];\n  const ratePercent = Math.round(rate > 1 ? rate : rate * 100);\n  if (!ALLOWED_RATES.includes(ratePercent)) {\n    problems.push(`tax rate ${ratePercent} % is not a German VAT rate`);\n  }\n  if (Math.abs(cents(net) + cents(tax) - cents(gross)) > SUM_TOLERANCE_CENTS) {\n    problems.push(`net ${net.toFixed(2)} + tax ${tax.toFixed(2)} != gross ${gross.toFixed(2)}`);\n  }\n  if (Math.abs(Math.round(cents(net) * ratePercent / 100) - cents(tax)) > TAX_TOLERANCE_CENTS) {\n    problems.push(`tax ${tax.toFixed(2)} does not match ${ratePercent} % of net ${net.toFixed(2)}`);\n  }\n  return problems;\n}\n\nfunction gate(classification, extraction) {\n  if (classification.document_type !== 'invoice') {\n    return { route: 'needs_review', reasons: [`document type is ${classification.document_type}, not invoice`] };\n  }\n  const reasons = [];\n  if (classification.document_type_confidence < THRESHOLD) {\n    reasons.push(`document type confidence ${classification.document_type_confidence.toFixed(2)}`);\n  }\n  if (classification.vendor_key === UNKNOWN_VENDOR) {\n    reasons.push('vendor is not in master data');\n  } else if (classification.vendor_confidence < THRESHOLD) {\n    reasons.push(`vendor confidence ${classification.vendor_confidence.toFixed(2)}`);\n  }\n  if (classification.formally_complete_probability < THRESHOLD) {\n    reasons.push(`mandatory invoice fields incomplete (probability ${classification.formally_complete_probability.toFixed(2)})`);\n  }\n  if (!extraction.invoice_number) reasons.push('invoice number missing');\n  reasons.push(...arithmeticProblems(extraction));\n  return reasons.length ? { route: 'needs_review', reasons } : { route: 'approved', reasons: [] };\n}\n\nfunction needsSecondOpinion(decision) {\n  return decision.reasons.length > 0\n    && decision.reasons.every((reason) => SOFT_REASON_PREFIXES.some((prefix) => reason.startsWith(prefix)));\n}\n\nconst first = readAnswer($input.first().json);\nconst decision = first ? gate(first.classification, first.extraction) : { route: 'needs_review', reasons: ['model did not answer'] };\nreturn [{ json: { first, decision, escalate: Boolean(first) && needsSecondOpinion(decision) } }];\n"
+      },
+      "id": "b1fceff5-0b2d-5f41-9623-a2d5f59a946d",
+      "name": "Haiku entscheidet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "81490a72-ccbe-5063-8a4c-80062aee0395",
+              "leftValue": "={{ $json.escalate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3dc020da-0d6b-5f52-9617-181e11395256",
+      "name": "Unsicher?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Anfrage bauen').first().json.sonnetRequest) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "ca641f0f-4c91-5a0b-b6ef-602cf5b8e902",
+      "name": "Sonnet prüft nach",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "idpAnthropic0001",
+          "name": "IDP Anthropic"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const THRESHOLD = 0.85;\nconst ALLOWED_RATES = [7, 19];\nconst SUM_TOLERANCE_CENTS = 1;\nconst TAX_TOLERANCE_CENTS = 2;\nconst SOFT_REASON_PREFIXES = [\"document type confidence\", \"vendor confidence\", \"mandatory invoice fields incomplete\"];\nconst UNKNOWN_VENDOR = \"unknown\";\nconst VENDOR_KEYS = [\"telekom\", \"aws\", \"brenner\", \"westfalen_logistik\", \"lindner_it\", \"ems_energie\", \"autohaus_hesse\", \"klar_reinigung\", \"kanzlei_moeller\", \"cloudwerk\", \"druckerei_hansen\", \"vogt_immobilien\", \"stahlmann\", \"feldkueche\", \"nordpapier\"];\nconst DOCUMENT_TYPES = [\"invoice\", \"credit_note\", \"payment_reminder\", \"delivery_note\", \"quote\", \"purchase_order\", \"order_confirmation\", \"contract\", \"termination\", \"receipt\", \"bank_statement\", \"email\", \"fraudulent_invoice\"];\n\nfunction parseAmount(value) {\n  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;\n  if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value * 100) / 100 : null;\n  const match = String(value).match(/-?[0-9.,]+/);\n  if (!match) return null;\n  let text = match[0];\n  if (text.includes(',') && text.includes('.')) {\n    text = text.lastIndexOf(',') > text.lastIndexOf('.')\n      ? text.replace(/\\./g, '').replace(',', '.')\n      : text.replace(/,/g, '');\n  } else if (text.includes(',')) {\n    text = text.replace(',', '.');\n  }\n  const number = Number(text);\n  return Number.isFinite(number) ? Math.round(number * 100) / 100 : null;\n}\n\nfunction probability(value) {\n  const number = Number(value);\n  return Number.isFinite(number) ? Math.min(Math.max(number, 0), 1) : 0;\n}\n\nfunction parseJsonObject(text) {\n  const start = String(text || '').indexOf('{');\n  const end = String(text || '').lastIndexOf('}');\n  if (start < 0 || end <= start) return null;\n  try { return JSON.parse(text.slice(start, end + 1)); } catch (error) { return null; }\n}\n\nfunction readAnswer(body) {\n  const text = body && Array.isArray(body.content)\n    ? body.content.map((block) => block.text || '').join('') : '';\n  const payload = parseJsonObject(text);\n  if (!payload || !payload.document_type) return null;\n  const type = String(payload.document_type).trim();\n  const vendor = String(payload.vendor_key || UNKNOWN_VENDOR).trim();\n  return {\n    classification: {\n      document_type: DOCUMENT_TYPES.includes(type) ? type : 'unrecognized',\n      document_type_confidence: probability(payload.document_type_confidence),\n      vendor_key: VENDOR_KEYS.includes(vendor) ? vendor : UNKNOWN_VENDOR,\n      vendor_confidence: probability(payload.vendor_confidence),\n      formally_complete_probability: probability(payload.formally_complete_probability),\n    },\n    extraction: payload,\n    usage: body.usage || {},\n  };\n}\n\nfunction cents(value) {\n  return Math.round(value * 100);\n}\n\nfunction arithmeticProblems(extraction) {\n  const net = parseAmount(extraction.net);\n  const rate = parseAmount(extraction.tax_rate);\n  const tax = parseAmount(extraction.tax);\n  const gross = parseAmount(extraction.gross);\n  if (net === null || rate === null || tax === null || gross === null) {\n    return ['totals incomplete: net, tax rate, tax and gross are required'];\n  }\n  const problems = [];\n  const ratePercent = Math.round(rate > 1 ? rate : rate * 100);\n  if (!ALLOWED_RATES.includes(ratePercent)) {\n    problems.push(`tax rate ${ratePercent} % is not a German VAT rate`);\n  }\n  if (Math.abs(cents(net) + cents(tax) - cents(gross)) > SUM_TOLERANCE_CENTS) {\n    problems.push(`net ${net.toFixed(2)} + tax ${tax.toFixed(2)} != gross ${gross.toFixed(2)}`);\n  }\n  if (Math.abs(Math.round(cents(net) * ratePercent / 100) - cents(tax)) > TAX_TOLERANCE_CENTS) {\n    problems.push(`tax ${tax.toFixed(2)} does not match ${ratePercent} % of net ${net.toFixed(2)}`);\n  }\n  return problems;\n}\n\nfunction gate(classification, extraction) {\n  if (classification.document_type !== 'invoice') {\n    return { route: 'needs_review', reasons: [`document type is ${classification.document_type}, not invoice`] };\n  }\n  const reasons = [];\n  if (classification.document_type_confidence < THRESHOLD) {\n    reasons.push(`document type confidence ${classification.document_type_confidence.toFixed(2)}`);\n  }\n  if (classification.vendor_key === UNKNOWN_VENDOR) {\n    reasons.push('vendor is not in master data');\n  } else if (classification.vendor_confidence < THRESHOLD) {\n    reasons.push(`vendor confidence ${classification.vendor_confidence.toFixed(2)}`);\n  }\n  if (classification.formally_complete_probability < THRESHOLD) {\n    reasons.push(`mandatory invoice fields incomplete (probability ${classification.formally_complete_probability.toFixed(2)})`);\n  }\n  if (!extraction.invoice_number) reasons.push('invoice number missing');\n  reasons.push(...arithmeticProblems(extraction));\n  return reasons.length ? { route: 'needs_review', reasons } : { route: 'approved', reasons: [] };\n}\n\nfunction needsSecondOpinion(decision) {\n  return decision.reasons.length > 0\n    && decision.reasons.every((reason) => SOFT_REASON_PREFIXES.some((prefix) => reason.startsWith(prefix)));\n}\n\nconst PRICES = {\"claude-haiku-5-5\": {\"input\": 0.1, \"output\": 0.5}, \"claude-sonnet-5-5\": {\"input\": 2.0, \"output\": 10.0}};\nconst HAIKU = \"claude-haiku-5-5\";\nconst SONNET = \"claude-sonnet-5-5\";\nconst MODEL_LABELS = {\"claude-haiku-5-5\": \"Claude Haiku 5.5\", \"claude-sonnet-5-5\": \"Claude Sonnet 5.5\"};\nconst VENDOR_NAMES = {\"telekom\": \"Telekom Deutschland GmbH\", \"aws\": \"Amazon Web Services EMEA SARL, Niederlassung Deutschland\", \"brenner\": \"Brenner Bürobedarf GmbH\", \"westfalen_logistik\": \"Westfalen Logistik Kühn KG\", \"lindner_it\": \"Lindner IT-Service GmbH\", \"ems_energie\": \"Ems-Energie Versorgung GmbH\", \"autohaus_hesse\": \"Autohaus Hesse GmbH & Co. KG\", \"klar_reinigung\": \"Klar Gebäudereinigung GmbH\", \"kanzlei_moeller\": \"Steuerkanzlei Möller & Partner mbB\", \"cloudwerk\": \"Cloudwerk Software GmbH\", \"druckerei_hansen\": \"Druckerei Hansen e.K.\", \"vogt_immobilien\": \"Vogt Immobilien & Gewerbevermietung GmbH\", \"stahlmann\": \"Stahlmann Werkzeughandel GmbH\", \"feldkueche\": \"Feldküche Catering GmbH\", \"nordpapier\": \"Nordpapier Großhandel GmbH\"};\n\nfunction cost(model, usage) {\n  const price = PRICES[model];\n  return (price.input * (usage.input_tokens || 0) + price.output * (usage.output_tokens || 0)) / 1e6;\n}\n\nconst intake = $('Eingang prüfen').first().json;\nconst request = $('Anfrage bauen').first().json;\nconst firstStep = $('Haiku entscheidet').first().json;\nlet chosen = firstStep.first;\nlet decision = firstStep.decision;\nconst models = [HAIKU];\nlet inputTokens = chosen ? chosen.usage.input_tokens || 0 : 0;\nlet outputTokens = chosen ? chosen.usage.output_tokens || 0 : 0;\nlet costUsd = chosen ? cost(HAIKU, chosen.usage) : 0;\nconst escalated = $('Sonnet prüft nach').isExecuted;\nif (escalated) {\n  const second = readAnswer($('Sonnet prüft nach').first().json);\n  models.push(SONNET);\n  if (second) {\n    chosen = second;\n    decision = gate(second.classification, second.extraction);\n    inputTokens += second.usage.input_tokens || 0;\n    outputTokens += second.usage.output_tokens || 0;\n    costUsd += cost(SONNET, second.usage);\n  }\n}\nconst extraction = chosen ? chosen.extraction : {};\nconst classification = chosen ? chosen.classification : { document_type: 'unrecognized', vendor_key: 'unknown' };\nconst isoDate = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(extraction.invoice_date || '')) ? extraction.invoice_date : null;\n\nreturn [{\n  json: {\n    row: {\n      session_id: intake.session,\n      source: intake.source,\n      channel: request.channel,\n      document_type: classification.document_type,\n      vendor_key: classification.vendor_key,\n      vendor: VENDOR_NAMES[classification.vendor_key] || extraction.vendor_name || null,\n      invoice_number: extraction.invoice_number || null,\n      invoice_date: isoDate,\n      total_net: parseAmount(extraction.net),\n      tax_rate: parseAmount(extraction.tax_rate),\n      total_tax: parseAmount(extraction.tax),\n      total_gross: parseAmount(extraction.gross),\n      status: decision.route,\n      review_reasons: decision.reasons,\n      summary: extraction.summary || null,\n      notes: Array.isArray(extraction.notes) ? extraction.notes.map(String) : [],\n      models: models.map((model) => MODEL_LABELS[model]),\n      escalated,\n      input_tokens: inputTokens,\n      output_tokens: outputTokens,\n      cost_usd: Math.round(costUsd * 1e6) / 1e6,\n      latency_ms: Date.now() - intake.startedAt,\n    },\n  },\n}];\n"
+      },
+      "id": "1dcf9228-3bbd-5823-bec4-7a38fd6bacaa",
+      "name": "Datensatz bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select * from idp.store_document($1::jsonb)",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json.row)] }}"
+        }
+      },
+      "id": "bfea1b4b-0ad1-5db4-9d1d-6831e00e459e",
+      "name": "Speichern",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2860,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "idpDatenbank0001",
+          "name": "IDP Datenbank"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const LABELS = {\n  'totals incomplete: net, tax rate, tax and gross are required': 'Summen unvollständig: Netto, Steuersatz, Steuer und Brutto werden gebraucht',\n  ' + tax ': ' + Steuer ',\n  ' != gross ': ' ergibt nicht Brutto ',\n  'tax rate ': 'Steuersatz ',\n  'does not match': 'passt nicht zu',\n  ' of net ': ' von Netto ',\n  'net ': 'Netto ',\n  'tax ': 'Steuer ',\n  'document type is': 'Dokumentart ist',\n  'not invoice': 'keine Rechnung',\n  'vendor is not in master data': 'Lieferant steht nicht in den Stammdaten',\n  'mandatory invoice fields incomplete': 'Pflichtangaben der Rechnung unvollständig',\n  'invoice number missing': 'Rechnungsnummer fehlt',\n  'is not a German VAT rate': 'ist kein deutscher Umsatzsteuersatz',\n  'invoice already booked': 'Rechnung ist bereits gebucht',\n  'model did not answer': 'Das Modell hat nicht geantwortet',\n  'confidence': 'Sicherheit',\n  'probability': 'Wahrscheinlichkeit',\n};\nconst DOCUMENT_TYPES = {\n  invoice: 'Rechnung', credit_note: 'Gutschrift', payment_reminder: 'Mahnung',\n  delivery_note: 'Lieferschein', quote: 'Angebot', purchase_order: 'Bestellung',\n  order_confirmation: 'Auftragsbestätigung', contract: 'Vertrag', termination: 'Kündigung',\n  receipt: 'Quittung', bank_statement: 'Kontoauszug', email: 'E-Mail ohne Beleg',\n  fraudulent_invoice: 'Verdacht auf Scheinrechnung', unrecognized: 'nicht erkannt',\n};\nfunction german(reason) {\n  const typed = Object.entries(DOCUMENT_TYPES)\n    .reduce((text, [key, label]) => text.split(`is ${key},`).join(`is ${label},`), reason);\n  return Object.entries(LABELS).reduce((text, [en, de]) => text.split(en).join(de), typed);\n}\n\nconst built = $('Datensatz bauen').first().json.row;\nconst stored = $input.first().json;\nconst saved = Boolean(stored && stored.id);\nconst decided = saved ? stored : built;\nreturn [{\n  json: {\n    saved,\n    status: decided.status,\n    reasons: (decided.review_reasons || []).map(german),\n    document_type: DOCUMENT_TYPES[built.document_type] || built.document_type,\n    vendor: built.vendor,\n    invoice_number: built.invoice_number,\n    invoice_date: built.invoice_date,\n    total_net: built.total_net,\n    tax_rate: built.tax_rate,\n    total_tax: built.total_tax,\n    total_gross: built.total_gross,\n    summary: built.summary,\n    notes: built.notes,\n    models: built.models,\n    escalated: built.escalated,\n    cost_usd: built.cost_usd,\n    latency_ms: built.latency_ms,\n  },\n}];\n"
+      },
+      "id": "f0f3fce4-9eeb-5fd3-95c4-47a39108b011",
+      "name": "Antwort aufbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "64b01cc3-b756-5028-8d01-a2054bdb6371",
+      "name": "Ergebnis senden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        3300,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Dokument empfangen": {
+      "main": [
+        [
+          {
+            "node": "Eingang prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eingang prüfen": {
+      "main": [
+        [
+          {
+            "node": "Gültig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gültig?": {
+      "main": [
+        [
+          {
+            "node": "Tageslimit lesen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hinweis senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tageslimit lesen": {
+      "main": [
+        [
+          {
+            "node": "Unter Tageslimit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unter Tageslimit?": {
+      "main": [
+        [
+          {
+            "node": "PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Limit melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF?": {
+      "main": [
+        [
+          {
+            "node": "PDF-Text lesen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Anfrage bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF-Text lesen": {
+      "main": [
+        [
+          {
+            "node": "Anfrage bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anfrage bauen": {
+      "main": [
+        [
+          {
+            "node": "Haiku liest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Haiku liest": {
+      "main": [
+        [
+          {
+            "node": "Haiku entscheidet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Haiku entscheidet": {
+      "main": [
+        [
+          {
+            "node": "Unsicher?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unsicher?": {
+      "main": [
+        [
+          {
+            "node": "Sonnet prüft nach",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Datensatz bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sonnet prüft nach": {
+      "main": [
+        [
+          {
+            "node": "Datensatz bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datensatz bauen": {
+      "main": [
+        [
+          {
+            "node": "Speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Speichern": {
+      "main": [
+        [
+          {
+            "node": "Antwort aufbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Antwort aufbereiten": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

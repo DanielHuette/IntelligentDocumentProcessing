@@ -1,0 +1,33 @@
+http:
+  middlewares:
+    idp-api-pfade:
+      replacePathRegex:
+        regex: "^/idp/api/(pruefen|kennzahlen)$"
+        replacement: "/webhook/idp-$1"
+    idp-api-groesse:
+      buffering:
+        maxRequestBodyBytes: 8000000
+    idp-api-tempo:
+      rateLimit:
+        average: 30
+        period: 1m
+        burst: 15
+  routers:
+    idp-seite:
+      rule: "Host(`daniel-huette.repocity.io`) && PathPrefix(`/idp`)"
+      priority: 1500
+      entryPoints: [https]
+      service: idp-seite
+      tls: { certResolver: letsencrypt }
+    idp-api:
+      rule: "Host(`daniel-huette.repocity.io`) && (Path(`/idp/api/pruefen`) || Path(`/idp/api/kennzahlen`))"
+      priority: 2000
+      entryPoints: [https]
+      middlewares: [idp-api-tempo, idp-api-groesse, idp-api-pfade]
+      service: idp-n8n
+      tls: { certResolver: letsencrypt }
+  services:
+    idp-seite:
+      loadBalancer: { servers: [{ url: "http://idp-web:80" }] }
+    idp-n8n:
+      loadBalancer: { servers: [{ url: "http://10.88.0.1:5679" }] }

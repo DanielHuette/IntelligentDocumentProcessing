@@ -1,0 +1,92 @@
+{
+  "id": "idpKennzahlen001",
+  "name": "IDP – Kennzahlen",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "idp-kennzahlen",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "336497c2-ee19-59ad-ac56-db70b82771ec",
+      "name": "Kennzahlen abrufen",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "89453748-c0d8-56ba-b664-7773e512fd6d"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select idp.figures() as figures",
+        "options": {}
+      },
+      "id": "f3ecec7e-77f5-5cad-8b17-4d9d80338c40",
+      "name": "Kennzahlen lesen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "idpDatenbank0001",
+          "name": "IDP Datenbank"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.figures) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "2dcb6cf6-8597-5297-b17f-3da31a520648",
+      "name": "Kennzahlen senden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Kennzahlen abrufen": {
+      "main": [
+        [
+          {
+            "node": "Kennzahlen lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kennzahlen lesen": {
+      "main": [
+        [
+          {
+            "node": "Kennzahlen senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

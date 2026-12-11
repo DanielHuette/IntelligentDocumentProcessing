@@ -1,0 +1,67 @@
+{
+  "id": "idpAufraeumen001",
+  "name": "IDP – Alte Ergebnisse löschen",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 3
+            }
+          ]
+        }
+      },
+      "id": "f529e802-0559-50b7-b805-68e4674cc1ec",
+      "name": "Täglich",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select idp.purge_old_documents()",
+        "options": {}
+      },
+      "id": "8b101431-addb-5777-a4a8-6b60000fa8dc",
+      "name": "Alte Ergebnisse löschen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "idpDatenbank0001",
+          "name": "IDP Datenbank"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Täglich": {
+      "main": [
+        [
+          {
+            "node": "Alte Ergebnisse löschen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

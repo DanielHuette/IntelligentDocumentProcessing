@@ -1,0 +1,35 @@
+name: idp
+
+services:
+  idp-db:
+    image: postgres:17-alpine
+    container_name: idp-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: idp
+      POSTGRES_DB: idp
+      POSTGRES_PASSWORD: ${IDP_DB_PASSWORT:?IDP_DB_PASSWORT is missing}
+    volumes:
+      - /opt/privat/idp/daten/db:/var/lib/postgresql/data
+    networks: [n8n]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U idp -d idp"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  idp-web:
+    image: nginx:1.29-alpine
+    container_name: idp-web
+    restart: unless-stopped
+    volumes:
+      - /opt/privat/idp/web:/usr/share/nginx/html/idp:ro
+      - /opt/privat/idp/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [coolify]
+
+networks:
+  n8n:
+    external: true
+    name: n8n-privat_default
+  coolify:
+    external: true

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intelligent Document Processing – Daniel Hütte</title>
+<meta name="description" content="Rechnungseingang, der nur bucht, was sicher stimmt: Claude Haiku liest jedes Dokument, Claude Sonnet entscheidet die unsicheren Fälle neu, feste Regeln rechnen nach, alles andere geht an einen Menschen. Jede Zahl ist gemessen.">
+<style>
+:root { --ground:#0d1836; --surface:linear-gradient(180deg,#1b2a55,#15224a); --inset:#111c3e; --edge:#2b3d70; --edge-strong:#5d7fd0; --text:#eef2fb; --soft:#c2cdea; --muted:#8b9ccb; --line:#7ea3ee; --accent:#dcb25c; --accent-fill:linear-gradient(180deg,#ecd08b,#dcb25c 55%,#c79d47); --accent-shade:rgba(220,178,92,.55); --on-accent:#1b1404; --hover:rgba(126,163,238,.08); --bar:rgba(13,24,54,.82); --key-edge:rgba(220,178,92,.6); --good:#7fd49b; --warn:#f0b36a; --radius:14px; --shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -22px rgba(2,6,20,.9); --dots:radial-gradient(rgba(126,163,238,.13) 1px,transparent 1.5px); }
+@font-face { font-family:"Archivo"; src:url("/schrift/archivo.woff2") format("woff2"); font-weight:100 900; font-display:swap; }
+* { box-sizing:border-box; margin:0; }
+html { background:var(--ground); scrollbar-color:var(--edge-strong) var(--ground); }
+body { font-family:"Archivo","Segoe UI",system-ui,sans-serif; font-size:17px; line-height:1.6; color:var(--text); background:var(--ground) var(--dots); background-size:26px 26px; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+a { color:inherit; }
+ul { list-style:none; padding:0; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:6px; }
+.wrap { width:min(1040px,100% - 48px); margin-inline:auto; }
+.mono { font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--line); }
+.bar { position:sticky; top:0; z-index:10; border-bottom:1px solid var(--edge); background:var(--bar); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+.bar .wrap { display:flex; align-items:center; justify-content:space-between; gap:16px; height:60px; }
+.bar strong a { font-weight:620; letter-spacing:-.01em; text-decoration:none; white-space:nowrap; }
+.bar nav a { padding:8px 12px; border-radius:9px; font-size:15px; text-decoration:none; color:var(--muted); white-space:nowrap; }
+.bar nav a:hover { color:var(--text); background:var(--hover); }
+.head { padding:80px 0 32px; }
+.head h1 { margin-top:14px; font-size:clamp(34px,5vw,60px); font-weight:640; letter-spacing:-.035em; line-height:1.04; text-wrap:balance; }
+.head .lead { max-width:64ch; margin-top:20px; font-size:19px; color:var(--soft); }
+.figures { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:28px; }
+.figure { padding:16px 18px; border-radius:12px; border:1px solid var(--edge); background:var(--inset); }
+.figure b { display:block; font-size:26px; font-weight:650; letter-spacing:-.02em; color:var(--text); }
+.figure span { font-size:14px; color:var(--muted); }
+section.block { padding:32px 0; }
+.block h2 { font-size:clamp(24px,2.6vw,32px); font-weight:640; letter-spacing:-.025em; line-height:1.15; }
+.block > .wrap > p { max-width:70ch; margin-top:14px; color:var(--soft); }
+.panel { margin-top:22px; padding:24px; border-radius:var(--radius); border:1px solid var(--edge); background:var(--surface); box-shadow:var(--shadow); }
+.tabs { display:flex; flex-wrap:wrap; gap:8px; }
+.tabs button, .samples button { min-height:40px; padding:0 16px; border-radius:10px; border:1px solid var(--edge); background:var(--inset); color:var(--soft); font:inherit; font-size:15px; cursor:pointer; }
+.tabs button[aria-selected="true"] { border-color:var(--accent); color:var(--text); }
+.pane { margin-top:18px; }
+.pane[hidden] { display:none; }
+.drop { display:grid; place-items:center; min-height:150px; padding:20px; border:1.5px dashed var(--edge-strong); border-radius:12px; background:var(--inset); color:var(--soft); text-align:center; cursor:pointer; }
+.drop.over { border-color:var(--accent); color:var(--text); }
+textarea { width:100%; min-height:190px; padding:14px; border-radius:12px; border:1px solid var(--edge); background:var(--inset); color:var(--text); font:14px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace; resize:vertical; }
+.samples { display:grid; gap:10px; }
+.samples button { text-align:left; padding:12px 16px; min-height:0; }
+.samples button strong { display:block; color:var(--text); font-weight:600; }
+.hint { margin-top:12px; font-size:14px; color:var(--muted); }
+.btn { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:0 22px; border-radius:12px; border:1px solid var(--edge-strong); background:var(--hover); color:var(--text); font:inherit; font-weight:600; font-size:16px; text-decoration:none; cursor:pointer; }
+.btn.primary { color:var(--on-accent); border-color:transparent; background:var(--accent-fill); box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 24px -12px var(--accent-shade); }
+.btn:disabled { opacity:.55; cursor:wait; }
+.actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:20px; align-items:center; }
+.result { margin-top:22px; }
+.verdict { padding:18px 20px; border-radius:12px; border:1px solid var(--edge); background:var(--inset); }
+.verdict h3 { font-size:21px; font-weight:640; }
+.verdict.approved h3 { color:var(--good); }
+.verdict.review h3 { color:var(--warn); }
+.verdict ul { margin-top:10px; display:grid; gap:4px; color:var(--soft); }
+.verdict ul li::before { content:"– "; color:var(--muted); }
+table { width:100%; border-collapse:collapse; margin-top:14px; font-size:15.5px; }
+th, td { padding:9px 10px; border-bottom:1px solid var(--edge); text-align:left; vertical-align:top; }
+th { color:var(--muted); font-weight:500; }
+td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }
+.steps { counter-reset:step; display:grid; gap:10px; margin-top:22px; padding:0; list-style:none; }
+.steps li { counter-increment:step; position:relative; padding:14px 18px 14px 58px; border-radius:12px; border:1px solid var(--edge); background:var(--inset); color:var(--soft); }
+.steps li::before { content:counter(step); position:absolute; left:16px; top:13px; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; border:1.5px solid var(--accent); color:var(--accent); font-size:14px; font-weight:650; }
+.steps strong { color:var(--text); font-weight:600; }
+tr.mark td { color:var(--text); background:rgba(220,178,92,.08); }
+.foot { padding:24px 0 80px; color:var(--muted); font-size:15px; }
+@media (max-width:760px) { body { font-size:16.5px; } .head { padding:52px 0 24px; } .figures { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap"><strong><a href="/">Daniel Hütte</a></strong><nav aria-label="Seitenbereiche"><a href="#ausprobieren">Ausprobieren</a><a href="#messung">Messung</a><a href="/#projekte">Alle Projekte</a></nav></div></header>
+<main>
+<section class="head"><div class="wrap">
+<span class="mono">Eigenes Projekt · KI im Rechnungseingang</span>
+<h1>Intelligent Document Processing</h1>
+<p class="lead">Ein Rechnungseingang, der nur bucht, was sicher stimmt. Claude Haiku liest jedes Dokument, Claude Sonnet entscheidet nur die unsicheren Fälle neu, feste Regeln rechnen die Beträge nach. Alles andere geht mit Begründung an einen Menschen. Jede Zahl auf dieser Seite ist gemessen und lässt sich nachstellen.</p>
+<div class="figures" id="kopfzahlen"></div>
+<div class="actions"><a class="btn primary" href="#ausprobieren">Rechnung prüfen lassen</a><a class="btn" href="https://github.com/DanielHuette/IntelligentDocumentProcessing" target="_blank" rel="noopener">Quelltext auf GitHub</a></div>
+</div></section>
+
+<section class="block" id="ausprobieren"><div class="wrap">
+<h2>Selbst ausprobieren</h2>
+<p>Laden Sie eine Rechnung als PDF oder Foto hoch, fügen Sie Text ein oder nehmen Sie eines der Beispiele. Bitte nur Beispielrechnungen ohne echte Personen- oder Bankdaten verwenden. Die Datei wird nach dem Auslesen verworfen, das Ergebnis nach sieben Tagen gelöscht.</p>
+<div class="panel">
+<div class="tabs" role="tablist">
+<button type="button" role="tab" aria-selected="true" data-pane="datei">Datei</button>
+<button type="button" role="tab" aria-selected="false" data-pane="text">Text</button>
+<button type="button" role="tab" aria-selected="false" data-pane="beispiel">Beispiel</button>
+</div>
+<div class="pane" data-pane="datei">
+<label class="drop" id="ablage"><input type="file" id="datei" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" hidden><span id="dateiname">PDF oder Foto hierher ziehen oder klicken (höchstens 5 MB)</span></label>
+</div>
+<div class="pane" data-pane="text" hidden>
+<textarea id="text" maxlength="8000" placeholder="Rechnungstext hier einfügen"></textarea>
+</div>
+<div class="pane" data-pane="beispiel" hidden>
+<div class="samples">
+<button type="button" data-sample="telekom"><strong>Telekom</strong>Saubere Rechnung, sollte gebucht werden</button>
+<button type="button" data-sample="aws"><strong>AWS</strong>Netto und Steuer ergeben nicht den Bruttobetrag</button>
+<button type="button" data-sample="global_ai"><strong>Global AI Shapers</strong>Unbekannter Absender mit geänderter Bankverbindung</button>
+</div>
+</div>
+<div class="actions"><button class="btn primary" type="button" id="pruefen">Prüfen</button><span class="hint" id="meldung" role="status"></span></div>
+<div class="result" id="ergebnis" aria-live="polite"></div>
+</div>
+</div></section>
+
+<section class="block"><div class="wrap">
+<h2>So entscheidet das System</h2>
+<ol class="steps">
+<li><strong>Dokument annehmen.</strong> n8n auf einem eigenen Server nimmt PDF, Foto oder Text an. Aus PDFs liest n8n den Text, Fotos und eingescannte PDFs gehen als Bild an das Modell.</li>
+<li><strong>Claude Haiku liest.</strong> Dokumentart, Lieferant aus den Stammdaten, Vollständigkeit der Pflichtangaben, jeweils mit Sicherheit, dazu Beträge und eine Kurzfassung.</li>
+<li><strong>Regeln rechnen nach.</strong> Netto plus Steuer muss Brutto ergeben, nur 19 % oder 7 % Umsatzsteuer, Rechnungsnummer vorhanden. Kein Modell rechnet hier.</li>
+<li><strong>Unsichere Fälle an Claude Sonnet.</strong> Liegt eine Sicherheit unter 85 %, entscheidet Sonnet dasselbe Dokument neu. Klare Fälle wie eine falsche Summe oder ein unbekannter Lieferant gehen ohne Sonnet zur Prüfung.</li>
+<li><strong>Buchen oder prüfen lassen.</strong> Gebucht wird nur, wenn alles sicher ist und alle Regeln bestanden sind. Die Datenbank verhindert, dass dieselbe Rechnung zweimal gebucht wird.</li>
+</ol>
+</div></section>
+
+<section class="block" id="messung"><div class="wrap">
+<h2>Messung</h2>
+<p id="messung-text"></p>
+<h3 style="margin-top:26px;font-size:19px">Beste Kombinationen</h3>
+<div class="scroll"><table id="kombinationen"></table></div>
+<h3 style="margin-top:26px;font-size:19px">Einzelne Modelle</h3>
+<div class="scroll"><table id="einzeln"></table></div>
+<p class="hint" id="messung-methode"></p>
+</div></section>
+</main>
+<footer class="foot"><div class="wrap">Alle Lieferanten, Steuernummern und Bankdaten in den Beispielen sind erfunden. Telekom und Amazon Web Services erscheinen nur dem Namen nach.</div></footer>
+
+<script>
+const API = '/idp/api';
+const euro = (value) => value === null || value === undefined ? '–' : Number(value).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const dollar = (value, digits = 2) => `${Number(value).toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })} $`;
+const percent = (value) => `${Number(value).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+const escape = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function sessionId() {
+  try {
+    let id = sessionStorage.getItem('idp-sitzung');
+    if (!id) { id = crypto.randomUUID(); sessionStorage.setItem('idp-sitzung', id); }
+    return id;
+  } catch (error) {
+    return crypto.randomUUID();
+  }
+}
+const session = sessionId();
+
+let pane = 'datei';
+let chosenFile = null;
+let chosenSample = null;
+document.querySelectorAll('.tabs button').forEach((tab) => tab.addEventListener('click', () => {
+  pane = tab.dataset.pane;
+  document.querySelectorAll('.tabs button').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+  document.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.pane !== pane; });
+}));
+document.querySelectorAll('.samples button').forEach((button) => button.addEventListener('click', () => {
+  chosenSample = button.dataset.sample;
+  document.querySelectorAll('.samples button').forEach((b) => { b.style.borderColor = b === button ? 'var(--accent)' : ''; });
+}));
+
+const drop = document.getElementById('ablage');
+const input = document.getElementById('datei');
+function takeFile(file) {
+  chosenFile = file || null;
+  document.getElementById('dateiname').textContent = file ? `${file.name} (${Math.ceil(file.size / 1024)} KB)` : 'PDF oder Foto hierher ziehen oder klicken (höchstens 5 MB)';
+}
+input.addEventListener('change', () => takeFile(input.files[0]));
+drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', (event) => { event.preventDefault(); drop.classList.remove('over'); takeFile(event.dataTransfer.files[0]); });
+
+function readBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+async function buildRequest() {
+  if (pane === 'beispiel') return chosenSample ? { kind: 'sample', sample: chosenSample } : null;
+  if (pane === 'text') {
+    const text = document.getElementById('text').value.trim();
+    return text ? { kind: 'text', text } : null;
+  }
+  if (!chosenFile) return null;
+  if (chosenFile.size > 5 * 1024 * 1024) throw new Error('Die Datei ist größer als 5 MB.');
+  const data = await readBase64(chosenFile);
+  return chosenFile.type === 'application/pdf'
+    ? { kind: 'pdf', data }
+    : { kind: 'image', data, media_type: chosenFile.type };
+}
+
+function showResult(result) {
+  const approved = result.status === 'approved';
+  const reasons = result.reasons.map((r) => `<li>${escape(r)}</li>`).join('');
+  const notes = (result.notes || []).map((n) => `<li>${escape(n)}</li>`).join('');
+  document.getElementById('ergebnis').innerHTML = `
+    <div class="verdict ${approved ? 'approved' : 'review'}">
+      <h3>${approved ? 'Gebucht' : 'Zur Prüfung an die Buchhaltung'}</h3>
+      ${reasons ? `<ul>${reasons}</ul>` : '<ul><li>Alle Angaben sicher erkannt, alle Regeln bestanden.</li></ul>'}
+    </div>
+    <table>
+      <tr><th>Dokumentart</th><td>${escape(result.document_type)}</td></tr>
+      <tr><th>Lieferant</th><td>${escape(result.vendor || 'unbekannt')}</td></tr>
+      <tr><th>Rechnungsnummer</th><td>${escape(result.invoice_number || '–')}</td></tr>
+      <tr><th>Netto / Steuer / Brutto</th><td>${euro(result.total_net)} / ${euro(result.total_tax)} / ${euro(result.total_gross)}</td></tr>
+      <tr><th>Kurzfassung</th><td>${escape(result.summary || '–')}</td></tr>
+      ${notes ? `<tr><th>Aussortierte Hinweise</th><td><ul>${notes}</ul></td></tr>` : ''}
+      <tr><th>Entschieden von</th><td>${escape(result.models.join(', danach '))}</td></tr>
+      <tr><th>Kosten dieses Dokuments</th><td>${dollar(result.cost_usd, 4)}</td></tr>
+      <tr><th>Dauer</th><td>${(result.latency_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s</td></tr>
+    </table>`;
+}
+
+document.getElementById('pruefen').addEventListener('click', async () => {
+  const button = document.getElementById('pruefen');
+  const message = document.getElementById('meldung');
+  message.textContent = '';
+  let request;
+  try {
+    request = await buildRequest();
+  } catch (error) {
+    message.textContent = error.message;
+    return;
+  }
+  if (!request) { message.textContent = 'Bitte zuerst eine Datei, einen Text oder ein Beispiel wählen.'; return; }
+  button.disabled = true;
+  message.textContent = 'Wird geprüft …';
+  try {
+    const response = await fetch(`${API}/pruefen`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...request, session }),
+    });
+    const answer = await response.json();
+    if (!response.ok) { message.textContent = answer.problem || 'Die Prüfung ist fehlgeschlagen.'; return; }
+    message.textContent = '';
+    showResult(answer);
+    loadFigures();
+  } catch (error) {
+    message.textContent = 'Der Server ist gerade nicht erreichbar.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function figure(value, label) {
+  return `<div class="figure"><b>${value}</b><span>${label}</span></div>`;
+}
+
+let measured = null;
+async function loadFigures() {
+  let live = null;
+  try {
+    const response = await fetch(`${API}/kennzahlen`);
+    if (response.ok) live = await response.json();
+  } catch (error) {
+    live = null;
+  }
+  const tiles = [];
+  if (measured && measured.production) {
+    const p = measured.production;
+    tiles.push(figure(p.wrongly_approved, `fehlerhafte Rechnungen gebucht (Messung, ${measured.corpus.documents} Dokumente)`));
+    tiles.push(figure(percent(p.route_accuracy), 'richtig entschieden (Messung)'));
+  }
+  if (live && live.documents > 0) {
+    tiles.push(figure(live.documents.toLocaleString('de-DE'), 'Dokumente hier geprüft'));
+    tiles.push(figure(dollar(live.average_cost_usd, 4), 'Kosten je Dokument im Betrieb'));
+  }
+  document.getElementById('kopfzahlen').innerHTML = tiles.join('');
+}
+
+function tableRows(rows, markKey) {
+  const head = '<tr><th>System</th><th class="num">Richtig</th><th class="num">Fehlerhaft gebucht</th><th class="num">Unnötig geprüft</th><th class="num">Kosten je 1.000</th><th class="num">Antwortzeit</th></tr>';
+  return head + rows.map((m) => `<tr${m.key === markKey ? ' class="mark"' : ''}><td>${escape(m.label)}</td><td class="num">${percent(m.route_accuracy)}</td><td class="num">${m.wrongly_approved}</td><td class="num">${m.needless_reviews}</td><td class="num">${dollar(m.cost_per_1000_usd)}</td><td class="num">${(m.latency_p50_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s</td></tr>`).join('');
+}
+
+async function loadMeasurement() {
+  try {
+    const response = await fetch('messung.json');
+    if (!response.ok) return;
+    measured = await response.json();
+  } catch (error) {
+    return;
+  }
+  const p = measured.production;
+  const c = measured.corpus;
+  document.getElementById('messung-text').textContent = p
+    ? `${c.documents} erfundene Dokumente mit bekannter richtiger Antwort (${c.channels.text} als Text, ${c.channels.pdf} als PDF, ${c.channels.scan} als Foto), jedes Modell mit derselben Anweisung. Die Lösung im Betrieb (markiert) hat ${p.wrongly_approved} fehlerhafte Rechnungen gebucht, ${p.needless_reviews} Dokumente unnötig zur Prüfung geschickt und kostet ${dollar(p.cost_per_1000_usd)} je 1.000 Dokumente.`
+    : '';
+  const combos = measured.combinations.slice(0, 10);
+  if (p && !combos.some((m) => m.key === p.key)) combos.push(p);
+  document.getElementById('kombinationen').innerHTML = tableRows(combos, p && p.key);
+  document.getElementById('einzeln').innerHTML = tableRows(measured.systems, null);
+  document.getElementById('messung-methode').textContent = `Preise geprüft am ${measured.prices_checked}. Kombinationen sind aus den gespeicherten Antworten der Einzelmodelle berechnet: „unsichere Fälle an …“ heißt, das zweite Modell entscheidet nur, wenn beim ersten eine Sicherheit unter 85 % liegt.`;
+  loadFigures();
+}
+loadMeasurement();
+</script>
+</body>
+</html>

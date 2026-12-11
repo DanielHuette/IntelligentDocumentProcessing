@@ -1,0 +1,204 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from idp.config import Settings
+from idp.errors import IdpError
+from idp.workflow import ANTHROPIC_CREDENTIAL, DATABASE_CREDENTIAL, build_workflows
+
+ROOT = Path("/opt/privat/idp")
+WEB_DIR = ROOT / "web"
+N8N_CONTAINER = "n8n-privat-n8n-1"
+N8N_DATA_DIR = Path("/opt/privat/n8n/daten/n8n")
+N8N_IMPORT_DIR = "idp-import"
+N8N_USER_ID = 1000
+N8N_FIGURES_URL = "http://10.88.0.1:5679/webhook/idp-kennzahlen"
+DB_CONTAINER = "idp-db"
+TRAEFIK_FILE = Path("/data/coolify/proxy/dynamic/idp.yaml")
+WAIT_SECONDS = 120
+POLL_SECONDS = 2
+
+
+def run(args: list[str], *, stdin: str | None = None, env: dict[str, str] | None = None) -> str:
+    try:
+        completed = subprocess.run(
+            args,
+            input=stdin,
+            capture_output=True,
+            text=True,
+            check=True,
+            env=None if env is None else {**os.environ, **env},
+        )
+    except subprocess.CalledProcessError as error:
+        output = f"{error.stdout}\n{error.stderr}".strip()[-800:]
+        raise IdpError(f"{' '.join(args[:4])} failed: {output}") from error
+    return completed.stdout
+
+
+def wait_until(check: Callable[[], bool], what: str) -> None:
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline:
+        if check():
+            return
+        time.sleep(POLL_SECONDS)
+    raise IdpError(f"{what} not ready after {WAIT_SECONDS} seconds")
+
+
+def database_ready() -> bool:
+    try:
+        run(["docker", "exec", DB_CONTAINER, "pg_isready", "-U", "idp", "-d", "idp"])
+    except IdpError:
+        return False
+    return True
+
+
+def n8n_ready() -> bool:
+    try:
+        with urllib.request.urlopen(N8N_FIGURES_URL, timeout=5) as response:
+            return bool(response.status == 200)
+    except (urllib.error.URLError, TimeoutError):
+        return False
+
+
+def start_services(code_dir: Path, settings: Settings) -> None:
+    password = settings.require("idp_db_passwort")
+    (ROOT / "daten" / "db").mkdir(parents=True, exist_ok=True)
+    WEB_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(code_dir / "deploy" / "nginx.conf", ROOT / "nginx.conf")
+    run(
+        ["docker", "compose", "-f", str(code_dir / "deploy" / "compose.yaml"), "up", "-d"],
+        env={"IDP_DB_PASSWORT": password},
+    )
+    wait_until(database_ready, "database")
+    schema = (code_dir / "deploy" / "schema.sql").read_text(encoding="utf-8")
+    run(
+        [
+            "docker",
+            "exec",
+            "-i",
+            DB_CONTAINER,
+            "psql",
+            "-U",
+            "idp",
+            "-d",
+            "idp",
+            "-q",
+            "-v",
+            "ON_ERROR_STOP=1",
+        ],
+        stdin=schema,
+    )
+
+
+def install_routes(code_dir: Path) -> None:
+    source = (code_dir / "deploy" / "traefik-idp.yaml").read_text(encoding="utf-8")
+    if TRAEFIK_FILE.exists() and TRAEFIK_FILE.read_text(encoding="utf-8") == source:
+        return
+    temporary = TRAEFIK_FILE.with_suffix(".tmp")
+    temporary.write_text(source, encoding="utf-8")
+    temporary.replace(TRAEFIK_FILE)
+
+
+def credentials(settings: Settings) -> list[dict[str, Any]]:
+    return [
+        {
+            **DATABASE_CREDENTIAL,
+            "type": "postgres",
+            "data": {
+                "host": DB_CONTAINER,
+                "port": 5432,
+                "database": "idp",
+                "user": "idp",
+                "password": settings.require("idp_db_passwort"),
+                "ssl": "disable",
+            },
+        },
+        {
+            **ANTHROPIC_CREDENTIAL,
+            "type": "httpHeaderAuth",
+            "data": {"name": "x-api-key", "value": settings.require("anthropic_api_key")},
+        },
+    ]
+
+
+def write_for_n8n(name: str, content: object) -> str:
+    directory = N8N_DATA_DIR / N8N_IMPORT_DIR
+    directory.mkdir(mode=0o700, exist_ok=True)
+    os.chown(directory, N8N_USER_ID, N8N_USER_ID)
+    path = directory / name
+    path.write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8")
+    path.chmod(0o600)
+    os.chown(path, N8N_USER_ID, N8N_USER_ID)
+    return f"/home/node/.n8n/{N8N_IMPORT_DIR}/{name}"
+
+
+def update_n8n(settings: Settings) -> None:
+    workflows = build_workflows()
+    try:
+        run(
+            [
+                "docker",
+                "exec",
+                N8N_CONTAINER,
+                "n8n",
+                "import:credentials",
+                f"--input={write_for_n8n('credentials.json', credentials(settings))}",
+            ]
+        )
+        run(
+            [
+                "docker",
+                "exec",
+                N8N_CONTAINER,
+                "n8n",
+                "import:workflow",
+                f"--input={write_for_n8n('workflows.json', workflows)}",
+            ]
+        )
+    finally:
+        shutil.rmtree(N8N_DATA_DIR / N8N_IMPORT_DIR, ignore_errors=True)
+    for workflow in workflows:
+        run(["docker", "exec", N8N_CONTAINER, "n8n", "publish:workflow", f"--id={workflow['id']}"])
+    run(["docker", "restart", N8N_CONTAINER])
+    wait_until(n8n_ready, "n8n webhook")
+
+
+def publish_page(code_dir: Path) -> None:
+    files = {
+        "index.html": code_dir / "web" / "index.html",
+        "messung.json": code_dir / "results" / "summary.json",
+    }
+    for name, source in files.items():
+        temporary = WEB_DIR / f".{name}.tmp"
+        shutil.copyfile(source, temporary)
+        temporary.replace(WEB_DIR / name)
+
+
+def write_status(passed: bool, commit: str) -> None:
+    WEB_DIR.mkdir(parents=True, exist_ok=True)
+    status = {
+        "schemaVersion": 1,
+        "label": "tests",
+        "message": "passed" if passed else "failed",
+        "color": "brightgreen" if passed else "red",
+        "commit": commit[:12],
+    }
+    temporary = WEB_DIR / ".status.json.tmp"
+    temporary.write_text(json.dumps(status) + "\n", encoding="utf-8")
+    temporary.replace(WEB_DIR / "status.json")
+
+
+def deploy(code_dir: Path, settings: Settings) -> None:
+    start_services(code_dir, settings)
+    install_routes(code_dir)
+    update_n8n(settings)
+    publish_page(code_dir)
