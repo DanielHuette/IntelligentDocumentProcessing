@@ -20,7 +20,6 @@ from belegerfassung.rules import (
     decide_stack,
     gate,
     needs_second_opinion,
-    stack_needs_second_opinion,
 )
 from belegerfassung.samples import FRESH_NUMBERS
 from belegerfassung.workflow import (
@@ -364,15 +363,13 @@ def test_javascript_stack_rules_match_python(
     script = (
         stack_rules_js()
         + f"\nconst stack = readStack({json.dumps(body)});"
-        + f"\nconsole.log(JSON.stringify({{decisions: decideStack(stack.parts, {page_count}),"
-        + f" second: stackNeedsSecondOpinion(stack.parts, {page_count})}}));"
+        + f"\nconsole.log(JSON.stringify(decideStack(stack.parts, {page_count})));"
     )
     javascript = run_node(script)
     parts = stack_parts_from_payload({"documents": entries})
     python = decide_stack(parts, page_count, ())
-    assert [d["route"] for d in javascript["decisions"]] == [r.route.value for r in python]
-    assert [d["reasons"] for d in javascript["decisions"]] == [list(r.reasons) for r in python]
-    assert javascript["second"] == stack_needs_second_opinion(parts, page_count)
+    assert [d["route"] for d in javascript] == [r.route.value for r in python]
+    assert [d["reasons"] for d in javascript] == [list(r.reasons) for r in python]
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js not installed")
@@ -464,7 +461,7 @@ const respond = new Function('$', '$input', RESPONSE);
 const nodes = NODES;
 const executed = new Set(Object.keys(nodes));
 const $ = (name) => ({ first: () => ({ json: nodes[name] }), isExecuted: executed.has(name) });
-const built = record($, {})[0].json;
+const built = record($, { first: () => ({ json: BODY }) })[0].json;
 nodes['Datensätze bauen'] = built;
 const answer = respond($, { first: () => ({ json: { stored: STORED } }) })[0].json;
 console.log(JSON.stringify({ built, answer }));
@@ -472,8 +469,7 @@ console.log(JSON.stringify({ built, answer }));
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js not installed")
-def test_stack_record_and_answer_take_sonnets_reading_and_the_stored_status() -> None:
-    haiku = anthropic_body({"documents": [stack_entry(1, 3)]})
+def test_stack_record_and_answer_take_the_reading_and_the_stored_status() -> None:
     sonnet = anthropic_body(
         {
             "documents": [
@@ -485,9 +481,6 @@ def test_stack_record_and_answer_take_sonnets_reading_and_the_stored_status() ->
     nodes = {
         "Eingang prüfen": {"session": "s", "source": "stack", "startedAt": 0},
         "Anfrage bauen": {"pageCount": 3},
-        "Haiku liest": haiku,
-        "Haiku entscheidet": {"first": None},
-        "Sonnet liest nach": sonnet,
     }
     stored = {
         "stack_id": "id-1",
@@ -505,6 +498,7 @@ def test_stack_record_and_answer_take_sonnets_reading_and_the_stored_status() ->
         .replace("RESPONSE", json.dumps(stack_response_js()))
         .replace("NODES", json.dumps(nodes))
         .replace("STORED", json.dumps(stored))
+        .replace("BODY", json.dumps(sonnet))
     )
     result = run_node(script)
     documents = result["built"]["stack"]["documents"]
@@ -512,7 +506,7 @@ def test_stack_record_and_answer_take_sonnets_reading_and_the_stored_status() ->
         (1, 2, "filed"),
         (3, 3, "approved"),
     ]
-    assert result["built"]["stack"]["models"] == ["Claude Haiku 5.5", "Claude Sonnet 5.5"]
+    assert result["built"]["stack"]["models"] == ["Claude Sonnet 5.5"]
     answer = result["answer"]
     assert [d["pages"] for d in answer["documents"]] == ["1–2", "3"]
     assert answer["documents"][1]["status_label"] == "zur Prüfung"

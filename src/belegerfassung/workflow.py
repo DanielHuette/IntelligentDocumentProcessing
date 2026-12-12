@@ -29,7 +29,9 @@ from belegerfassung.systems import (
     MAX_OUTPUT_TOKENS,
     SONNET,
     STACK_MAX_OUTPUT_TOKENS,
+    STACK_SYSTEM,
     SYSTEMS,
+    SYSTEMS_BY_KEY,
     THINKING_OFF,
 )
 from belegerfassung.vendors import VENDORS
@@ -42,6 +44,7 @@ CHECK_WORKFLOW_ID = "belegPruefen0001"
 FIGURES_WORKFLOW_ID = "belegKennzahlen1"
 PURGE_WORKFLOW_ID = "belegAufraeumen1"
 STACK_WORKFLOW_ID = "belegStapel00001"
+STACK_MODEL = SYSTEMS_BY_KEY[STACK_SYSTEM].model
 CUSTOMERS_WORKFLOW_ID = "belegKunden00001"
 DATABASE_CREDENTIAL = {"id": "belegDatenbank01", "name": "Belegerfassung Datenbank"}
 ANTHROPIC_CREDENTIAL = {"id": "belegAnthropic01", "name": "Belegerfassung Anthropic"}
@@ -256,11 +259,6 @@ function decideStack(parts, pageCount) {
     if (decision.route === 'approved' && key !== null) booked.add(key);
     return decision;
   });
-}
-
-function stackNeedsSecondOpinion(parts, pageCount) {
-  if (!coversEveryPageOnce(parts, pageCount)) return true;
-  return parts.some((part) => needsSecondOpinion(fileRoute(part.classification, part.extraction, new Set())));
 }
 """
 
@@ -548,8 +546,7 @@ return [{ json: { data: buffer.toString('base64') } }];
 STACK_REQUEST_JS = """\
 const SYSTEM_PROMPT = __PROMPT__;
 const INSTRUCTION = __INSTRUCTION__;
-const HAIKU = __HAIKU__;
-const SONNET = __SONNET__;
+const MODEL = __MODEL__;
 const MAX_TOKENS = __MAX_TOKENS__;
 const THINKING = __THINKING__;
 
@@ -559,52 +556,29 @@ const content = [
   { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } },
   { type: 'text', text: INSTRUCTION.replace('{page_count}', String(intake.pages)) },
 ];
-const request = (model) => ({
-  model,
+const request = {
+  model: MODEL,
   max_tokens: MAX_TOKENS,
-  thinking: THINKING[model],
+  thinking: THINKING[MODEL],
   system: SYSTEM_PROMPT,
   messages: [{ role: 'user', content }],
-});
-return [{ json: { pageCount: intake.pages, haikuRequest: request(HAIKU), sonnetRequest: request(SONNET) } }];
-"""
-
-STACK_FIRST_JS = """\
-const first = readStack($input.first().json);
-const pageCount = $('Anfrage bauen').first().json.pageCount;
-return [{ json: { first, escalate: first === null || stackNeedsSecondOpinion(first.parts, pageCount) } }];
+};
+return [{ json: { pageCount: intake.pages, request } }];
 """
 
 STACK_RECORD_JS = """\
 const PRICES = __PRICES__;
-const HAIKU = __HAIKU__;
-const SONNET = __SONNET__;
+const MODEL = __MODEL__;
 const MODEL_LABELS = __MODEL_LABELS__;
 const VENDOR_NAMES = __VENDOR_NAMES__;
 
-function cost(model, usage) {
-  const price = PRICES[model];
-  return (price.input * (usage.input_tokens || 0) + price.output * (usage.output_tokens || 0)) / 1e6;
-}
-
 const intake = $('Eingang prüfen').first().json;
 const pageCount = $('Anfrage bauen').first().json.pageCount;
-const firstBody = $('Haiku liest').first().json;
-let chosen = $('Haiku entscheidet').first().json.first;
-const models = [HAIKU];
-let inputTokens = (firstBody.usage || {}).input_tokens || 0;
-let outputTokens = (firstBody.usage || {}).output_tokens || 0;
-let costUsd = cost(HAIKU, firstBody.usage || {});
-const escalated = $('Sonnet liest nach').isExecuted;
-if (escalated) {
-  const secondBody = $('Sonnet liest nach').first().json;
-  const second = readStack(secondBody);
-  models.push(SONNET);
-  inputTokens += (secondBody.usage || {}).input_tokens || 0;
-  outputTokens += (secondBody.usage || {}).output_tokens || 0;
-  costUsd += cost(SONNET, secondBody.usage || {});
-  if (second) chosen = second;
-}
+const body = $input.first().json;
+const usage = body.usage || {};
+const price = PRICES[MODEL];
+const costUsd = (price.input * (usage.input_tokens || 0) + price.output * (usage.output_tokens || 0)) / 1e6;
+const chosen = readStack(body);
 const parts = chosen ? chosen.parts : [];
 const decisions = decideStack(parts, pageCount);
 const isoDate = (value) => (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(value || '')) ? value : null);
@@ -632,10 +606,9 @@ return [{
       session_id: intake.session,
       source: intake.source,
       pages: pageCount,
-      models: models.map((model) => MODEL_LABELS[model]),
-      escalated,
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
+      models: [MODEL_LABELS[MODEL]],
+      input_tokens: usage.input_tokens || 0,
+      output_tokens: usage.output_tokens || 0,
       cost_usd: Math.round(costUsd * 1e6) / 1e6,
       latency_ms: Date.now() - intake.startedAt,
       documents,
@@ -678,7 +651,6 @@ return [{
     types: Object.entries(types).sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count })),
     documents,
     models: stack.models,
-    escalated: stack.escalated,
     cost_usd: stack.cost_usd,
     latency_ms: stack.latency_ms,
     from_memory: false,
@@ -941,8 +913,7 @@ def stack_request_js() -> str:
         {
             "PROMPT": stack_system_prompt(),
             "INSTRUCTION": STACK_INSTRUCTION,
-            "HAIKU": HAIKU,
-            "SONNET": SONNET,
+            "MODEL": STACK_MODEL,
             "MAX_TOKENS": STACK_MAX_OUTPUT_TOKENS,
             "THINKING": THINKING_OFF,
         },
@@ -957,8 +928,7 @@ def stack_record_js() -> str:
             STACK_RECORD_JS,
             {
                 "PRICES": _prices(),
-                "HAIKU": HAIKU,
-                "SONNET": SONNET,
+                "MODEL": STACK_MODEL,
                 "MODEL_LABELS": MODEL_LABELS,
                 "VENDOR_NAMES": {vendor.key: vendor.party.name for vendor in VENDORS},
             },
@@ -1022,10 +992,7 @@ def stack_workflow() -> dict[str, Any]:
             429,
         ),
         _code("Anfrage bauen", (1760, 300), stack_request_js()),
-        _anthropic("Haiku liest", (1980, 300), "haikuRequest", STACK_TIMEOUT_MS),
-        _code("Haiku entscheidet", (2200, 300), stack_rules_js() + "\n" + STACK_FIRST_JS),
-        _if("Unsicher?", (2420, 300), "={{ $json.escalate }}"),
-        _anthropic("Sonnet liest nach", (2640, 200), "sonnetRequest", STACK_TIMEOUT_MS),
+        _anthropic("Sonnet liest", (1980, 300), "request", STACK_TIMEOUT_MS),
         _code("Datensätze bauen", (2860, 300), stack_record_js()),
         _postgres(
             "Speichern",
@@ -1065,12 +1032,8 @@ def stack_workflow() -> dict[str, Any]:
         ("Seiten heute lesen", "Unter Seitenlimit?", 0),
         ("Unter Seitenlimit?", "Anfrage bauen", 0),
         ("Unter Seitenlimit?", "Limit melden", 1),
-        ("Anfrage bauen", "Haiku liest", 0),
-        ("Haiku liest", "Haiku entscheidet", 0),
-        ("Haiku entscheidet", "Unsicher?", 0),
-        ("Unsicher?", "Sonnet liest nach", 0),
-        ("Unsicher?", "Datensätze bauen", 1),
-        ("Sonnet liest nach", "Datensätze bauen", 0),
+        ("Anfrage bauen", "Sonnet liest", 0),
+        ("Sonnet liest", "Datensätze bauen", 0),
         ("Datensätze bauen", "Speichern", 0),
         ("Speichern", "Antwort aufbereiten", 0),
         ("Antwort aufbereiten", "Beispiel merken?", 0),

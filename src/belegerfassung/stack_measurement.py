@@ -12,8 +12,10 @@ from belegerfassung.corpus.files import DocumentInput
 from belegerfassung.domain import LabeledStack, Route, StackPart, StackTruthPart
 from belegerfassung.errors import BelegerfassungError, ProviderError
 from belegerfassung.providers.base import CallResult, Usage
+from belegerfassung.rules import decide_stack
 from belegerfassung.systems import (
     ANTHROPIC_PRICES,
+    STACK_SYSTEM,
     SYSTEMS_BY_KEY,
     Clients,
     StackAnswer,
@@ -150,7 +152,8 @@ def _decision(
             (),
         )
     answer = _answer(key, raw[key][stack.stack_id])
-    return staged_stack(answer, lambda: answer, page_count, ())
+    results = decide_stack(answer.parts, page_count, ())
+    return StackDecision(answer, results, False, answer.latency_ms, answer.cost_usd)
 
 
 def _automatic_is_right(part: StackPart, route: Route, truth: StackTruthPart | None) -> bool:
@@ -225,5 +228,9 @@ def evaluate_stacks(stacks: list[LabeledStack], raw_dir: Path) -> list[StackMetr
 
 def write_stack_summary(metrics: list[StackMetrics], spent: Decimal, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    summary = {"systems": [asdict(entry) for entry in metrics], "spent_usd": str(spent)}
+    summary = {
+        "production": STACK_SYSTEM,
+        "systems": [asdict(entry) for entry in metrics],
+        "spent_usd": str(spent),
+    }
     path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

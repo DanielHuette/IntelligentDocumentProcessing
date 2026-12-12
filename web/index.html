@@ -166,10 +166,10 @@ tr.markiert td { background:#eef4e8; font-weight:600; }
 <section class="block"><div class="wrap">
 <h2>So arbeitet die Belegerfassung</h2>
 <ol class="schrittliste">
-<li><strong>Einlesen.</strong> Der Stapel kommt als ein PDF. Claude Haiku liest alle Seiten auf einmal und erkennt, wo ein Dokument endet und das nächste beginnt, auch bei mehrseitigen Verträgen.</li>
+<li><strong>Einlesen.</strong> Der Stapel kommt als ein PDF. Claude Sonnet liest alle Seiten auf einmal und erkennt, wo ein Dokument endet und das nächste beginnt, auch bei mehrseitigen Verträgen und Rechnungen.</li>
 <li><strong>Ordnen.</strong> Jedes Dokument bekommt seine Art, den Absender aus den Kundenstammdaten und die Beträge, jeweils mit Sicherheit.</li>
 <li><strong>Nachrechnen.</strong> Bei Rechnungen prüft fester Programmcode, nicht die KI: Netto plus Steuer muss Brutto ergeben, nur 19 % oder 7 % Umsatzsteuer, Rechnungsnummer vorhanden. Die Datenbank verhindert doppelte Buchungen.</li>
-<li><strong>Unsichere Stapel an Claude Sonnet.</strong> Ist eine Seitentrennung unklar oder liegt eine Sicherheit unter 85 %, liest Sonnet denselben Stapel neu. Klare Fälle wie eine falsche Summe gehen ohne Sonnet zur Prüfung.</li>
+<li><strong>Im Zweifel ein Mensch.</strong> Ist eine Seitentrennung unklar, fehlt eine Pflichtangabe oder liegt eine Sicherheit unter 85 %, geht das Dokument mit Begründung zur Prüfung statt in die Ablage.</li>
 <li><strong>Zuordnen.</strong> Der n8n-Ablauf legt jedes sichere Dokument beim Kunden ab und bucht sichere Rechnungen. Scheinrechnungen, unbekannte Absender und Fehler gehen mit Begründung an einen Menschen.</li>
 </ol>
 </div></section>
@@ -446,7 +446,7 @@ async function ladeKennzahlen() {
     live = null;
   }
   const kacheln = [];
-  const stufe = stapelMessung && stapelMessung.systems.find((s) => s.key === 'haiku>sonnet');
+  const stufe = stapelMessung && stapelMessung.systems.find((s) => s.key === stapelMessung.production);
   if (stufe) {
     kacheln.push(zahl(prozent(100 * stufe.outcome_correct / stufe.documents), `der Dokumente richtig abgelegt, gebucht oder vorgelegt (Messung, ${stufe.pages} Seiten)`, 'gut'));
     kacheln.push(zahl(stufe.wrongly_automatic, 'Dokumente falsch abgelegt oder gebucht (Messung)'));
@@ -467,9 +467,9 @@ function einzelTabelle(zeilen, markiert) {
   const kopf = '<tr><th>System</th><th class="num">Richtig</th><th class="num">Fehlerhaft gebucht</th><th class="num">Unnötig geprüft</th><th class="num">Kosten je 1.000</th><th class="num">Antwortzeit</th></tr>';
   return kopf + zeilen.map((m) => `<tr${m.key === markiert ? ' class="markiert"' : ''}><td>${schutz(deutscheBezeichnung(m.label))}</td><td class="num">${prozent(m.route_accuracy)}</td><td class="num">${m.wrongly_approved}</td><td class="num">${m.needless_reviews}</td><td class="num">${dollar(m.cost_per_1000_usd)}</td><td class="num">${sekunden(m.latency_p50_ms)}</td></tr>`).join('');
 }
-function stapelTabelle(zeilen) {
+function stapelTabelle(zeilen, markiert) {
   const kopf = '<tr><th>System</th><th class="num">Richtig erledigt</th><th class="num">Richtig getrennt</th><th class="num">Art richtig</th><th class="num">Kunde richtig</th><th class="num">Falsch abgelegt oder gebucht</th><th class="num">Unnötig geprüft</th><th class="num">Kosten je 100 Seiten</th><th class="num">Zeit je Stapel</th></tr>';
-  return kopf + zeilen.map((m) => `<tr${m.key === 'haiku>sonnet' ? ' class="markiert"' : ''}><td>${schutz(deutscheBezeichnung(m.label))}</td><td class="num">${prozent(100 * m.outcome_correct / m.documents)}</td><td class="num">${prozent(100 * m.split_correct / m.documents)}</td><td class="num">${prozent(100 * m.type_correct / m.documents)}</td><td class="num">${prozent(100 * m.customer_correct / m.documents)}</td><td class="num">${m.wrongly_automatic}</td><td class="num">${m.needless_reviews}</td><td class="num">${dollar(m.cost_per_100_pages_usd)}</td><td class="num">${m.median_seconds_per_stack.toLocaleString('de-DE')} s</td></tr>`).join('');
+  return kopf + zeilen.map((m) => `<tr${m.key === markiert ? ' class="markiert"' : ''}><td>${schutz(deutscheBezeichnung(m.label))}</td><td class="num">${prozent(100 * m.outcome_correct / m.documents)}</td><td class="num">${prozent(100 * m.split_correct / m.documents)}</td><td class="num">${prozent(100 * m.type_correct / m.documents)}</td><td class="num">${prozent(100 * m.customer_correct / m.documents)}</td><td class="num">${m.wrongly_automatic}</td><td class="num">${m.needless_reviews}</td><td class="num">${dollar(m.cost_per_100_pages_usd)}</td><td class="num">${m.median_seconds_per_stack.toLocaleString('de-DE')} s</td></tr>`).join('');
 }
 async function ladeMessung() {
   try {
@@ -482,7 +482,7 @@ async function ladeMessung() {
   if (stapelMessung && stapelMessung.systems.length) {
     const s = stapelMessung.systems[0];
     document.getElementById('stapel-messung-text').textContent = `${s.stacks} erfundene Stapel mit zusammen ${s.pages} Seiten und ${s.documents} Dokumenten, die Hälfte gescannt, die Hälfte als PDF mit Text, mit bekannter richtiger Lösung: Seitengrenzen, Art, Kunde und ob gebucht, abgelegt oder vorgelegt werden muss. „Richtig erledigt“ heißt: Seiten richtig getrennt und genau das Richtige damit getan. Markiert ist die Lösung im Betrieb.`;
-    document.getElementById('stapel-messung').innerHTML = stapelTabelle(stapelMessung.systems);
+    document.getElementById('stapel-messung').innerHTML = stapelTabelle(stapelMessung.systems, stapelMessung.production);
   }
   if (messung) {
     const p = messung.production;
