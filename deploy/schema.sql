@@ -50,13 +50,14 @@ create table if not exists belegerfassung.stacks (
     pages         integer not null check (pages > 0),
     documents     integer not null check (documents >= 0),
     models        text[] not null,
-    escalated     boolean not null,
     input_tokens  integer not null check (input_tokens >= 0),
     output_tokens integer not null check (output_tokens >= 0),
     cost_usd      numeric(10, 6) not null check (cost_usd >= 0),
     latency_ms    integer not null check (latency_ms >= 0),
     created_at    timestamptz not null default now()
 );
+
+alter table belegerfassung.stacks drop column if exists escalated;
 
 create index if not exists stacks_created_at on belegerfassung.stacks (created_at);
 create index if not exists documents_session on belegerfassung.documents (session_id);
@@ -221,14 +222,14 @@ declare
     stored    jsonb;
 begin
     insert into belegerfassung.stacks (
-        session_id, source, pages, documents, models, escalated,
+        session_id, source, pages, documents, models,
         input_tokens, output_tokens, cost_usd, latency_ms
     )
     select
         stack->>'session_id', stack->>'source', (stack->>'pages')::int,
         jsonb_array_length(stack->'documents'),
         array(select jsonb_array_elements_text(stack->'models')),
-        (stack->>'escalated')::boolean, (stack->>'input_tokens')::int,
+        (stack->>'input_tokens')::int,
         (stack->>'output_tokens')::int, (stack->>'cost_usd')::numeric, (stack->>'latency_ms')::int
     returning * into new_stack;
 
@@ -253,7 +254,7 @@ begin
             array(select jsonb_array_elements_text(coalesce(row_document->'review_reasons', '[]'))),
             row_document->>'summary',
             array(select jsonb_array_elements_text(coalesce(row_document->'notes', '[]'))),
-            new_stack.models, new_stack.escalated, 0, 0,
+            new_stack.models, false, 0, 0,
             round(new_stack.cost_usd / greatest(new_stack.documents, 1), 6), 0,
             new_stack.id, (row_document->>'first_page')::int, (row_document->>'last_page')::int
         from rows
