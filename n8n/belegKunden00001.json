@@ -1,0 +1,118 @@
+{
+  "id": "belegKunden00001",
+  "name": "Belegerfassung – Kundenverwaltung",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "belegerfassung-kunden",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "4d820f79-d6a5-5fbc-9b5a-8c4ada542f5c",
+      "name": "Kunden abrufen",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "065dfa75-11e6-5257-8d65-85977a0a1a32"
+    },
+    {
+      "parameters": {
+        "jsCode": "const query = $input.first().json.query || {};\nconst session = String(query.session || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 64) || 'anonymous';\nreturn [{ json: { session } }];\n"
+      },
+      "id": "ba027057-4883-58cb-8527-253dcd1a7cbb",
+      "name": "Sitzung lesen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select belegerfassung.customers_for_session($1) as customers",
+        "options": {
+          "queryReplacement": "={{ [$json.session] }}"
+        }
+      },
+      "id": "787c7fc3-8c57-552b-889a-afe58593c50c",
+      "name": "Kunden lesen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "belegDatenbank01",
+          "name": "Belegerfassung Datenbank"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.customers) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "4360d2bc-9cb1-53f5-9ed0-3a14bb82a048",
+      "name": "Kunden senden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Kunden abrufen": {
+      "main": [
+        [
+          {
+            "node": "Sitzung lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sitzung lesen": {
+      "main": [
+        [
+          {
+            "node": "Kunden lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kunden lesen": {
+      "main": [
+        [
+          {
+            "node": "Kunden senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

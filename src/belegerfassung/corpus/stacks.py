@@ -89,6 +89,7 @@ SAMPLE_PLAN: tuple[PartPlan, ...] = (
     PartPlan(DocumentType.PURCHASE_ORDER),
     PartPlan(DocumentType.FRAUDULENT_INVOICE),
 )
+SAMPLE_PAGES = sum(plan.pages for plan in SAMPLE_PLAN)
 
 STACK_TYPE_WEIGHTS: dict[DocumentType, int] = {
     DocumentType.INVOICE: 40,

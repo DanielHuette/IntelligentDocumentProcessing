@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from belegerfassung.config import Settings
+from belegerfassung.corpus.stacks import SAMPLE_STACK_ID, sample_stack, stack_pdf
 from belegerfassung.errors import BelegerfassungError
+from belegerfassung.vendors import VENDORS
 from belegerfassung.workflow import ANTHROPIC_CREDENTIAL, DATABASE_CREDENTIAL, build_workflows
 
 ROOT = Path("/opt/privat/belegerfassung")
@@ -106,7 +108,27 @@ def start_services(code_dir: Path, settings: Settings) -> None:
             "-v",
             "ON_ERROR_STOP=1",
         ],
-        stdin=schema,
+        stdin=schema + "\n" + customer_seed_sql(),
+    )
+
+
+def _sql_text(value: str | None) -> str:
+    return "null" if value is None else "'" + value.replace("'", "''") + "'"
+
+
+def customer_seed_sql() -> str:
+    rows = ",\n".join(
+        f"({_sql_text(v.key)}, {_sql_text(v.party.name)}, {_sql_text(v.party.street)}, "
+        f"{_sql_text(v.party.city)}, {_sql_text(v.party.vat_id)})"
+        for v in VENDORS
+    )
+    keys = ", ".join(_sql_text(v.key) for v in VENDORS)
+    return (
+        "insert into belegerfassung.customers (key, name, street, city, vat_id) values\n"
+        f"{rows}\n"
+        "on conflict (key) do update set name = excluded.name, street = excluded.street, "
+        "city = excluded.city, vat_id = excluded.vat_id;\n"
+        f"delete from belegerfassung.customers where key not in ({keys});\n"
     )
 
 
@@ -183,15 +205,21 @@ def update_n8n(settings: Settings) -> None:
     wait_until(n8n_ready, "n8n webhook")
 
 
+def _publish_bytes(name: str, content: bytes) -> None:
+    temporary = WEB_DIR / f".{name}.tmp"
+    temporary.write_bytes(content)
+    temporary.replace(WEB_DIR / name)
+
+
 def publish_page(code_dir: Path) -> None:
     files = {
         "index.html": code_dir / "web" / "index.html",
         "messung.json": code_dir / "results" / "summary.json",
+        "stapelmessung.json": code_dir / "results" / "stapel" / "summary.json",
     }
     for name, source in files.items():
-        temporary = WEB_DIR / f".{name}.tmp"
-        shutil.copyfile(source, temporary)
-        temporary.replace(WEB_DIR / name)
+        _publish_bytes(name, source.read_bytes())
+    _publish_bytes(f"{SAMPLE_STACK_ID}.pdf", stack_pdf(sample_stack()))
 
 
 def write_status(passed: bool, commit: str) -> None:

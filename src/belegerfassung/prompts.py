@@ -110,8 +110,11 @@ page order, covering every page exactly once. Each entry has these keys:
 {AMOUNT_RULE}"""
 
 
+STACK_INSTRUCTION = "The attached PDF is the stack. It has {page_count} pages."
+
+
 def stack_instruction(page_count: int) -> str:
-    return f"The attached PDF is the stack. It has {page_count} pages."
+    return STACK_INSTRUCTION.format(page_count=page_count)
 
 
 def wrap_text(document_text: str) -> str:
