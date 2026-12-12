@@ -12,7 +12,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from idp.domain import Channel, LabeledDocument
+from belegerfassung.domain import Channel, LabeledDocument
 
 FONT_PATH = Path(__file__).parent / "fonts" / "DejaVuSansMono.ttf"
 PDF_FONT = "DejaVuSansMono"

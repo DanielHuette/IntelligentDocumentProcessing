@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from idp.domain import Party, Vendor
+from belegerfassung.domain import Party, Vendor
 
 
 def german_iban(bank_code: str, account: str) -> str:

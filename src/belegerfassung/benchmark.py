@@ -9,10 +9,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from idp.corpus.files import document_input
-from idp.domain import Classification, Extraction, LabeledDocument
-from idp.errors import IdpError, ProviderError
-from idp.systems import SYSTEMS_BY_KEY, Answer, Clients, SystemSpec, answer
+from belegerfassung.corpus.files import document_input
+from belegerfassung.domain import Classification, Extraction, LabeledDocument
+from belegerfassung.errors import BelegerfassungError, ProviderError
+from belegerfassung.systems import SYSTEMS_BY_KEY, Answer, Clients, SystemSpec, answer
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ def run_system(
         for start in range(0, len(pending), concurrency):
             left = money_left()
             if left <= 0:
-                raise IdpError(
+                raise BelegerfassungError(
                     f"{spec.provider} budget used up ({left:.4f} USD left); "
                     f"{spec.key} stopped after {answered} documents"
                 )

@@ -204,7 +204,7 @@ wheels = [
 ]
 
 [[package]]
-name = "intelligent-document-processing"
+name = "ki-belegerfassung"
 version = "1.0.0"
 source = { editable = "." }
 dependencies = [

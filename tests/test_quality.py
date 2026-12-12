@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from idp import deploy as deploy_module
-from idp.deploy import write_status
-from idp.errors import IdpError
-from idp.quality import load_baseline, save_baseline, verify
-from idp.report import Metrics
+from belegerfassung import deploy as deploy_module
+from belegerfassung.deploy import write_status
+from belegerfassung.errors import BelegerfassungError
+from belegerfassung.quality import load_baseline, save_baseline, verify
+from belegerfassung.report import Metrics
 
 
 def metrics(correct: int, wrongly_approved: int = 0) -> Metrics:
@@ -42,12 +42,12 @@ def test_quality_within_one_document_passes(correct: int) -> None:
 
 
 def test_quality_drop_of_two_documents_fails() -> None:
-    with pytest.raises(IdpError, match="46 of 50"):
+    with pytest.raises(BelegerfassungError, match="46 of 50"):
         verify(metrics(46), 48)
 
 
 def test_any_wrong_booking_fails() -> None:
-    with pytest.raises(IdpError, match="1 faulty"):
+    with pytest.raises(BelegerfassungError, match="1 faulty"):
         verify(metrics(50, wrongly_approved=1), 48)
 
 

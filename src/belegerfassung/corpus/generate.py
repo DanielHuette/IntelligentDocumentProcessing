@@ -9,9 +9,9 @@ from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
-from idp.corpus.content import ContentFactory, Draft, compute_amounts
-from idp.corpus.render import XRECHNUNG_TYPES, render
-from idp.domain import (
+from belegerfassung.corpus.content import ContentFactory, Draft, compute_amounts
+from belegerfassung.corpus.render import XRECHNUNG_TYPES, render
+from belegerfassung.domain import (
     UNKNOWN_VENDOR,
     Amounts,
     Channel,
@@ -23,7 +23,7 @@ from idp.domain import (
     Route,
     Vendor,
 )
-from idp.vendors import SCAM_PARTIES, UNKNOWN_PARTIES, VENDORS
+from belegerfassung.vendors import SCAM_PARTIES, UNKNOWN_PARTIES, VENDORS
 
 TYPE_SHARES: dict[DocumentType, float] = {
     DocumentType.INVOICE: 0.36,

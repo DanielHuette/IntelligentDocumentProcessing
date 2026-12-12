@@ -1,0 +1,45 @@
+http:
+  middlewares:
+    belegerfassung-api-pfade:
+      replacePathRegex:
+        regex: "^/belegerfassung/api/(pruefen|stapel|kunden|kennzahlen)$"
+        replacement: "/webhook/belegerfassung-$1"
+    belegerfassung-api-groesse:
+      buffering:
+        maxRequestBodyBytes: 16000000
+    belegerfassung-api-tempo:
+      rateLimit:
+        average: 30
+        period: 1m
+        burst: 15
+    belegerfassung-alte-adresse:
+      redirectRegex:
+        regex: "^https://daniel-huette\\.repocity\\.io/idp(/.*)?$"
+        replacement: "https://daniel-huette.repocity.io/belegerfassung/"
+        permanent: true
+  routers:
+    belegerfassung-seite:
+      rule: "Host(`daniel-huette.repocity.io`) && PathPrefix(`/belegerfassung`)"
+      priority: 1500
+      entryPoints: [https]
+      service: belegerfassung-seite
+      tls: { certResolver: letsencrypt }
+    belegerfassung-api:
+      rule: "Host(`daniel-huette.repocity.io`) && PathRegexp(`^/belegerfassung/api/(pruefen|stapel|kunden|kennzahlen)$`)"
+      priority: 2000
+      entryPoints: [https]
+      middlewares: [belegerfassung-api-tempo, belegerfassung-api-groesse, belegerfassung-api-pfade]
+      service: belegerfassung-n8n
+      tls: { certResolver: letsencrypt }
+    belegerfassung-alte-adresse:
+      rule: "Host(`daniel-huette.repocity.io`) && PathPrefix(`/idp`)"
+      priority: 1500
+      entryPoints: [https]
+      middlewares: [belegerfassung-alte-adresse]
+      service: belegerfassung-seite
+      tls: { certResolver: letsencrypt }
+  services:
+    belegerfassung-seite:
+      loadBalancer: { servers: [{ url: "http://belegerfassung-web:80" }] }
+    belegerfassung-n8n:
+      loadBalancer: { servers: [{ url: "http://10.88.0.1:5679" }] }

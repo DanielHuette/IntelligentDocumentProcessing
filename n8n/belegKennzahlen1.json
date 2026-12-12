@@ -1,11 +1,11 @@
 {
-  "id": "idpKennzahlen001",
-  "name": "IDP – Kennzahlen",
+  "id": "belegKennzahlen1",
+  "name": "Belegerfassung – Kennzahlen",
   "nodes": [
     {
       "parameters": {
         "httpMethod": "GET",
-        "path": "idp-kennzahlen",
+        "path": "belegerfassung-kennzahlen",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -17,12 +17,12 @@
         0,
         300
       ],
-      "webhookId": "89453748-c0d8-56ba-b664-7773e512fd6d"
+      "webhookId": "b85d9647-720a-5166-89e5-53289768292c"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select idp.figures() as figures",
+        "query": "select belegerfassung.figures() as figures",
         "options": {}
       },
       "id": "f3ecec7e-77f5-5cad-8b17-4d9d80338c40",
@@ -35,8 +35,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "idpDatenbank0001",
-          "name": "IDP Datenbank"
+          "id": "belegDatenbank01",
+          "name": "Belegerfassung Datenbank"
         }
       },
       "alwaysOutputData": true,

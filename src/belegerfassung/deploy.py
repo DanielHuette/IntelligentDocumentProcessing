@@ -11,19 +11,19 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from idp.config import Settings
-from idp.errors import IdpError
-from idp.workflow import ANTHROPIC_CREDENTIAL, DATABASE_CREDENTIAL, build_workflows
+from belegerfassung.config import Settings
+from belegerfassung.errors import BelegerfassungError
+from belegerfassung.workflow import ANTHROPIC_CREDENTIAL, DATABASE_CREDENTIAL, build_workflows
 
-ROOT = Path("/opt/privat/idp")
+ROOT = Path("/opt/privat/belegerfassung")
 WEB_DIR = ROOT / "web"
 N8N_CONTAINER = "n8n-privat-n8n-1"
 N8N_DATA_DIR = Path("/opt/privat/n8n/daten/n8n")
-N8N_IMPORT_DIR = "idp-import"
+N8N_IMPORT_DIR = "belegerfassung-import"
 N8N_USER_ID = 1000
-N8N_FIGURES_URL = "http://10.88.0.1:5679/webhook/idp-kennzahlen"
-DB_CONTAINER = "idp-db"
-TRAEFIK_FILE = Path("/data/coolify/proxy/dynamic/idp.yaml")
+N8N_FIGURES_URL = "http://10.88.0.1:5679/webhook/belegerfassung-kennzahlen"
+DB_CONTAINER = "belegerfassung-db"
+TRAEFIK_FILE = Path("/data/coolify/proxy/dynamic/belegerfassung.yaml")
 WAIT_SECONDS = 120
 POLL_SECONDS = 2
 
@@ -40,7 +40,7 @@ def run(args: list[str], *, stdin: str | None = None, env: dict[str, str] | None
         )
     except subprocess.CalledProcessError as error:
         output = f"{error.stdout}\n{error.stderr}".strip()[-800:]
-        raise IdpError(f"{' '.join(args[:4])} failed: {output}") from error
+        raise BelegerfassungError(f"{' '.join(args[:4])} failed: {output}") from error
     return completed.stdout
 
 
@@ -50,13 +50,24 @@ def wait_until(check: Callable[[], bool], what: str) -> None:
         if check():
             return
         time.sleep(POLL_SECONDS)
-    raise IdpError(f"{what} not ready after {WAIT_SECONDS} seconds")
+    raise BelegerfassungError(f"{what} not ready after {WAIT_SECONDS} seconds")
 
 
 def database_ready() -> bool:
     try:
-        run(["docker", "exec", DB_CONTAINER, "pg_isready", "-U", "idp", "-d", "idp"])
-    except IdpError:
+        run(
+            [
+                "docker",
+                "exec",
+                DB_CONTAINER,
+                "pg_isready",
+                "-U",
+                "belegerfassung",
+                "-d",
+                "belegerfassung",
+            ]
+        )
+    except BelegerfassungError:
         return False
     return True
 
@@ -70,13 +81,13 @@ def n8n_ready() -> bool:
 
 
 def start_services(code_dir: Path, settings: Settings) -> None:
-    password = settings.require("idp_db_passwort")
+    password = settings.require("belegerfassung_db_passwort")
     (ROOT / "daten" / "db").mkdir(parents=True, exist_ok=True)
     WEB_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(code_dir / "deploy" / "nginx.conf", ROOT / "nginx.conf")
     run(
         ["docker", "compose", "-f", str(code_dir / "deploy" / "compose.yaml"), "up", "-d"],
-        env={"IDP_DB_PASSWORT": password},
+        env={"BELEGERFASSUNG_DB_PASSWORT": password},
     )
     wait_until(database_ready, "database")
     schema = (code_dir / "deploy" / "schema.sql").read_text(encoding="utf-8")
@@ -88,9 +99,9 @@ def start_services(code_dir: Path, settings: Settings) -> None:
             DB_CONTAINER,
             "psql",
             "-U",
-            "idp",
+            "belegerfassung",
             "-d",
-            "idp",
+            "belegerfassung",
             "-q",
             "-v",
             "ON_ERROR_STOP=1",
@@ -100,7 +111,7 @@ def start_services(code_dir: Path, settings: Settings) -> None:
 
 
 def install_routes(code_dir: Path) -> None:
-    source = (code_dir / "deploy" / "traefik-idp.yaml").read_text(encoding="utf-8")
+    source = (code_dir / "deploy" / "traefik-belegerfassung.yaml").read_text(encoding="utf-8")
     if TRAEFIK_FILE.exists() and TRAEFIK_FILE.read_text(encoding="utf-8") == source:
         return
     temporary = TRAEFIK_FILE.with_suffix(".tmp")
@@ -116,9 +127,9 @@ def credentials(settings: Settings) -> list[dict[str, Any]]:
             "data": {
                 "host": DB_CONTAINER,
                 "port": 5432,
-                "database": "idp",
-                "user": "idp",
-                "password": settings.require("idp_db_passwort"),
+                "database": "belegerfassung",
+                "user": "belegerfassung",
+                "password": settings.require("belegerfassung_db_passwort"),
                 "ssl": "disable",
             },
         },

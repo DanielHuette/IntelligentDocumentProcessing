@@ -15,7 +15,7 @@ from tenacity import (
     wait_exponential_jitter,
 )
 
-from idp.errors import ProviderError, ResponseFormatError, TransientProviderError
+from belegerfassung.errors import ProviderError, ResponseFormatError, TransientProviderError
 
 logger = logging.getLogger(__name__)
 

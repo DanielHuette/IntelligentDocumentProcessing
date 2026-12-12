@@ -7,19 +7,26 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from idp.benchmark import run_system, spent_usd
-from idp.config import Settings
-from idp.corpus import generate_corpus, load_corpus, write_corpus
-from idp.corpus.files import write_files
-from idp.deploy import deploy, write_status
-from idp.domain import LabeledDocument
-from idp.errors import IdpError
-from idp.quality import load_baseline, measure, save_baseline, verify
-from idp.report import evaluate, systems_with_answers, write_report
-from idp.systems import ANTHROPIC, OPENROUTER, SYSTEMS, SYSTEMS_BY_KEY, Clients, SystemSpec
-from idp.workflow import build_workflows
+from belegerfassung.benchmark import run_system, spent_usd
+from belegerfassung.config import Settings
+from belegerfassung.corpus import generate_corpus, load_corpus, write_corpus
+from belegerfassung.corpus.files import write_files
+from belegerfassung.deploy import deploy, write_status
+from belegerfassung.domain import LabeledDocument
+from belegerfassung.errors import BelegerfassungError
+from belegerfassung.quality import load_baseline, measure, save_baseline, verify
+from belegerfassung.report import evaluate, systems_with_answers, write_report
+from belegerfassung.systems import (
+    ANTHROPIC,
+    OPENROUTER,
+    SYSTEMS,
+    SYSTEMS_BY_KEY,
+    Clients,
+    SystemSpec,
+)
+from belegerfassung.workflow import build_workflows
 
-logger = logging.getLogger("idp")
+logger = logging.getLogger("belegerfassung")
 
 CORPUS = Path("data/corpus.jsonl")
 FILES = Path("data/files")
@@ -41,7 +48,7 @@ def _select(names: str) -> list[SystemSpec]:
     keys = names.split(",")
     unknown = [key for key in keys if key not in SYSTEMS_BY_KEY]
     if unknown:
-        raise IdpError(
+        raise BelegerfassungError(
             f"unknown systems: {', '.join(unknown)}; choose from {', '.join(SYSTEMS_BY_KEY)}"
         )
     return [SYSTEMS_BY_KEY[key] for key in keys]
@@ -49,7 +56,10 @@ def _select(names: str) -> list[SystemSpec]:
 
 def _corpus(path: Path) -> list[LabeledDocument]:
     if not path.exists():
-        raise IdpError(f"{path} does not exist; create it with 'idp corpus' or 'idp quality-pack'")
+        raise BelegerfassungError(
+            f"{path} does not exist; create it with "
+            "'belegerfassung corpus' or 'belegerfassung quality-pack'"
+        )
     return list(load_corpus(path))
 
 
@@ -137,7 +147,7 @@ def cmd_status(args: argparse.Namespace) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="idp",
+        prog="belegerfassung",
         description="Invoice intake benchmark, quality check and deployment.",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="debug logging")
@@ -211,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
         args.func(args)
-    except IdpError as error:
+    except BelegerfassungError as error:
         logger.error("%s", error)
         return 1
     return 0

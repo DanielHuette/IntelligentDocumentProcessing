@@ -4,9 +4,9 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from idp.domain import UNKNOWN_VENDOR, Classification, DocumentType, Extraction
-from idp.errors import ResponseFormatError
-from idp.vendors import VENDORS_BY_KEY
+from belegerfassung.domain import UNKNOWN_VENDOR, Classification, DocumentType, Extraction
+from belegerfassung.errors import ResponseFormatError
+from belegerfassung.vendors import VENDORS_BY_KEY
 
 _NUMBER = re.compile(r"-?[\d.,]+")
 THOUSANDS_GROUP_DIGITS = 3

@@ -3,7 +3,7 @@ from __future__ import annotations
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from idp.errors import ConfigError
+from belegerfassung.errors import ConfigError
 
 
 class Settings(BaseSettings):
@@ -11,7 +11,7 @@ class Settings(BaseSettings):
 
     anthropic_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
-    idp_db_passwort: SecretStr | None = None
+    belegerfassung_db_passwort: SecretStr | None = None
     request_timeout_seconds: float = Field(default=120.0, gt=0)
     max_attempts: int = Field(default=4, ge=1, le=10)
 

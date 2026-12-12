@@ -3,7 +3,14 @@ from __future__ import annotations
 from collections.abc import Collection
 from decimal import Decimal
 
-from idp.domain import UNKNOWN_VENDOR, Classification, DocumentType, Extraction, GateResult, Route
+from belegerfassung.domain import (
+    UNKNOWN_VENDOR,
+    Classification,
+    DocumentType,
+    Extraction,
+    GateResult,
+    Route,
+)
 
 CONFIDENCE_THRESHOLD = 0.85
 ALLOWED_TAX_RATES: frozenset[Decimal] = frozenset({Decimal("0.19"), Decimal("0.07")})

@@ -4,8 +4,8 @@ from decimal import Decimal
 
 import pytest
 
-from idp.errors import ResponseFormatError
-from idp.parsing import (
+from belegerfassung.errors import ResponseFormatError
+from belegerfassung.parsing import (
     classification_from_payload,
     extraction_from_payload,
     parse_amount,

@@ -5,8 +5,8 @@ from decimal import Decimal
 
 import pytest
 
-from idp.domain import Classification, Extraction, GateResult, Route
-from idp.rules import (
+from belegerfassung.domain import Classification, Extraction, GateResult, Route
+from belegerfassung.rules import (
     CONFIDENCE_THRESHOLD,
     arithmetic_problems,
     duplicate_key,

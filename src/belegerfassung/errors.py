@@ -1,12 +1,12 @@
-class IdpError(Exception):
+class BelegerfassungError(Exception):
     pass
 
 
-class ConfigError(IdpError):
+class ConfigError(BelegerfassungError):
     pass
 
 
-class ProviderError(IdpError):
+class ProviderError(BelegerfassungError):
     pass
 
 

@@ -1,7 +1,7 @@
 set client_min_messages = warning;
-create schema if not exists idp;
+create schema if not exists belegerfassung;
 
-create table if not exists idp.documents (
+create table if not exists belegerfassung.documents (
     id             uuid primary key default gen_random_uuid(),
     session_id     text not null,
     source         text not null,
@@ -29,12 +29,12 @@ create table if not exists idp.documents (
 );
 
 create unique index if not exists documents_one_booking_per_session
-    on idp.documents (session_id, vendor_key, upper(regexp_replace(invoice_number, '\s', '', 'g')))
+    on belegerfassung.documents (session_id, vendor_key, upper(regexp_replace(invoice_number, '\s', '', 'g')))
     where status = 'approved';
 
-create index if not exists documents_created_at on idp.documents (created_at);
+create index if not exists documents_created_at on belegerfassung.documents (created_at);
 
-create table if not exists idp.daily_totals (
+create table if not exists belegerfassung.daily_totals (
     day          date primary key,
     documents    integer not null default 0,
     approved     integer not null default 0,
@@ -43,14 +43,14 @@ create table if not exists idp.daily_totals (
     cost_usd     numeric(12, 6) not null default 0
 );
 
-create or replace function idp.route_duplicate_invoice()
+create or replace function belegerfassung.route_duplicate_invoice()
 returns trigger
 language plpgsql
 as $$
 begin
     if new.status = 'approved' and exists (
         select 1
-        from idp.documents booked
+        from belegerfassung.documents booked
         where booked.status = 'approved'
           and booked.session_id = new.session_id
           and booked.vendor_key = new.vendor_key
@@ -65,15 +65,15 @@ end;
 $$;
 
 create or replace trigger documents_route_duplicate
-    before insert on idp.documents
-    for each row execute function idp.route_duplicate_invoice();
+    before insert on belegerfassung.documents
+    for each row execute function belegerfassung.route_duplicate_invoice();
 
-create or replace function idp.count_daily_total()
+create or replace function belegerfassung.count_daily_total()
 returns trigger
 language plpgsql
 as $$
 begin
-    insert into idp.daily_totals as totals (day, documents, approved, needs_review, escalated, cost_usd)
+    insert into belegerfassung.daily_totals as totals (day, documents, approved, needs_review, escalated, cost_usd)
     values (
         (new.created_at at time zone 'Europe/Berlin')::date,
         1,
@@ -93,14 +93,14 @@ end;
 $$;
 
 create or replace trigger documents_count_daily_total
-    after insert on idp.documents
-    for each row execute function idp.count_daily_total();
+    after insert on belegerfassung.documents
+    for each row execute function belegerfassung.count_daily_total();
 
-create or replace function idp.store_document(doc jsonb)
-returns setof idp.documents
+create or replace function belegerfassung.store_document(doc jsonb)
+returns setof belegerfassung.documents
 language sql
 as $$
-    insert into idp.documents (
+    insert into belegerfassung.documents (
         session_id, source, channel, document_type, vendor_key, vendor, invoice_number,
         invoice_date, total_net, tax_rate, total_tax, total_gross, status, review_reasons,
         summary, notes, models, escalated, input_tokens, output_tokens, cost_usd, latency_ms
@@ -119,19 +119,19 @@ as $$
     returning *;
 $$;
 
-create or replace function idp.documents_today()
+create or replace function belegerfassung.documents_today()
 returns integer
 language sql
 stable
 as $$
     select coalesce(
-        (select documents from idp.daily_totals
+        (select documents from belegerfassung.daily_totals
          where day = (now() at time zone 'Europe/Berlin')::date),
         0
     );
 $$;
 
-create or replace function idp.figures()
+create or replace function belegerfassung.figures()
 returns jsonb
 language sql
 stable
@@ -145,15 +145,15 @@ as $$
             then round(sum(cost_usd) / sum(documents), 6) else null end,
         'since', min(day)
     )
-    from idp.daily_totals;
+    from belegerfassung.daily_totals;
 $$;
 
-create or replace function idp.purge_old_documents()
+create or replace function belegerfassung.purge_old_documents()
 returns integer
 language sql
 as $$
     with removed as (
-        delete from idp.documents where created_at < now() - interval '7 days' returning 1
+        delete from belegerfassung.documents where created_at < now() - interval '7 days' returning 1
     )
     select count(*)::int from removed;
 $$;

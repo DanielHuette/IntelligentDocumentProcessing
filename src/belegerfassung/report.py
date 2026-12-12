@@ -9,10 +9,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from idp.benchmark import answer_from_record, load_records
-from idp.domain import Channel, DocumentType, GateResult, LabeledDocument, Route
-from idp.rules import duplicate_key, gate
-from idp.systems import PRICES_CHECKED, SYSTEMS, Answer, Decision, SystemSpec, staged
+from belegerfassung.benchmark import answer_from_record, load_records
+from belegerfassung.domain import Channel, DocumentType, GateResult, LabeledDocument, Route
+from belegerfassung.rules import duplicate_key, gate
+from belegerfassung.systems import PRICES_CHECKED, SYSTEMS, Answer, Decision, SystemSpec, staged
 
 AMOUNT_TYPES = frozenset({DocumentType.INVOICE, DocumentType.CREDIT_NOTE})
 PRODUCTION_KEY = "haiku>sonnet"

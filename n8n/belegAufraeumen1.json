@@ -1,6 +1,6 @@
 {
-  "id": "idpAufraeumen001",
-  "name": "IDP – Alte Ergebnisse löschen",
+  "id": "belegAufraeumen1",
+  "name": "Belegerfassung – Alte Ergebnisse löschen",
   "nodes": [
     {
       "parameters": {
@@ -25,7 +25,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select idp.purge_old_documents()",
+        "query": "select belegerfassung.purge_old_documents()",
         "options": {}
       },
       "id": "8b101431-addb-5777-a4a8-6b60000fa8dc",
@@ -38,8 +38,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "idpDatenbank0001",
-          "name": "IDP Datenbank"
+          "id": "belegDatenbank01",
+          "name": "Belegerfassung Datenbank"
         }
       },
       "alwaysOutputData": true,

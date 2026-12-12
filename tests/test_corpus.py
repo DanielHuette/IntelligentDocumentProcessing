@@ -5,10 +5,23 @@ from pathlib import Path
 
 import pytest
 
-from idp.corpus import generate_corpus, load_corpus, write_corpus
-from idp.corpus.files import DocumentInput, document_input, pdf_text, render_pdf, write_files
-from idp.domain import Channel, Defect, DocumentFormat, DocumentType, LabeledDocument, Route
-from idp.vendors import german_iban
+from belegerfassung.corpus import generate_corpus, load_corpus, write_corpus
+from belegerfassung.corpus.files import (
+    DocumentInput,
+    document_input,
+    pdf_text,
+    render_pdf,
+    write_files,
+)
+from belegerfassung.domain import (
+    Channel,
+    Defect,
+    DocumentFormat,
+    DocumentType,
+    LabeledDocument,
+    Route,
+)
+from belegerfassung.vendors import german_iban
 
 
 def test_corpus_is_reproducible() -> None:

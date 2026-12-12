@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 
-from idp.domain import DOCUMENT_TYPE_DESCRIPTIONS, UNKNOWN_VENDOR
-from idp.vendors import VENDORS
+from belegerfassung.domain import DOCUMENT_TYPE_DESCRIPTIONS, UNKNOWN_VENDOR
+from belegerfassung.vendors import VENDORS
 
 FORMAL_COMPLETENESS = (
     "Is this a formally complete German invoice with supplier name and address, supplier VAT "

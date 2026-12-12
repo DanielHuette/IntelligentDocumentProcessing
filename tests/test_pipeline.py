@@ -8,15 +8,26 @@ from pathlib import Path
 import pytest
 import respx
 
-from idp import benchmark
-from idp.benchmark import answer_from_record, answer_record, load_records, run_system, spent_usd
-from idp.config import Settings
-from idp.corpus.files import DocumentInput
-from idp.domain import Classification, Extraction, LabeledDocument, Route
-from idp.errors import ConfigError, IdpError, ProviderError, ResponseFormatError
-from idp.providers.base import Usage
-from idp.providers.clients import ANTHROPIC_URL, OPENROUTER_URL
-from idp.report import (
+from belegerfassung import benchmark
+from belegerfassung.benchmark import (
+    answer_from_record,
+    answer_record,
+    load_records,
+    run_system,
+    spent_usd,
+)
+from belegerfassung.config import Settings
+from belegerfassung.corpus.files import DocumentInput
+from belegerfassung.domain import Classification, Extraction, LabeledDocument, Route
+from belegerfassung.errors import (
+    BelegerfassungError,
+    ConfigError,
+    ProviderError,
+    ResponseFormatError,
+)
+from belegerfassung.providers.base import Usage
+from belegerfassung.providers.clients import ANTHROPIC_URL, OPENROUTER_URL
+from belegerfassung.report import (
     escalating,
     evaluate,
     load_answers,
@@ -25,7 +36,7 @@ from idp.report import (
     unanimous,
     write_report,
 )
-from idp.systems import (
+from belegerfassung.systems import (
     ANTHROPIC_PRICES,
     SYSTEMS_BY_KEY,
     Answer,
@@ -188,7 +199,7 @@ def test_run_system_stops_at_budget(
     del oracle
     clients = Clients(settings)
     try:
-        with pytest.raises(IdpError, match="gemma stopped after 4"):
+        with pytest.raises(BelegerfassungError, match="gemma stopped after 4"):
             run_system(
                 SYSTEMS_BY_KEY["gemma"],
                 text_corpus,

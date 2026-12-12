@@ -2,11 +2,11 @@
 set -euo pipefail
 
 main() {
-  root=/opt/privat/idp
+  root=/opt/privat/belegerfassung
   code="$root/code"
   state="$root/zustand"
   env_file=/root/.env
-  decision_files=(src/idp/prompts.py src/idp/rules.py src/idp/systems.py src/idp/parsing.py src/idp/workflow.py data/quality.jsonl results/quality_baseline.json)
+  decision_files=(src/belegerfassung/prompts.py src/belegerfassung/rules.py src/belegerfassung/systems.py src/belegerfassung/parsing.py src/belegerfassung/workflow.py data/quality.jsonl results/quality_baseline.json)
 
   mkdir -p "$state"
   cd "$code"
@@ -18,7 +18,7 @@ main() {
 
   echo "$target" > "$state/tried"
   git -c advice.detachedHead=false checkout --quiet --force "$target"
-  trap 'uv run --quiet idp status failed "$target"' ERR
+  trap 'uv run --quiet belegerfassung status failed "$target"' ERR
 
   uv sync --locked --quiet
   uv run ruff check src tests
@@ -26,10 +26,10 @@ main() {
   uv run mypy
   uv run pytest
   if [[ "$live" == none ]] || ! git diff --quiet "$live" "$target" -- "${decision_files[@]}"; then
-    uv run idp quality --env-file "$env_file"
+    uv run belegerfassung quality --env-file "$env_file"
   fi
-  uv run idp deploy --code "$code" --env-file "$env_file"
-  uv run idp status passed "$target"
+  uv run belegerfassung deploy --code "$code" --env-file "$env_file"
+  uv run belegerfassung status passed "$target"
   echo "$target" > "$state/live"
 }
 

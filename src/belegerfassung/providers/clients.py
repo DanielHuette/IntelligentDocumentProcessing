@@ -4,10 +4,10 @@ import base64
 from decimal import Decimal
 from typing import Any
 
-from idp.corpus.files import DocumentInput
-from idp.errors import ConfigError, ResponseFormatError
-from idp.prompts import IMAGE_INSTRUCTION, wrap_text
-from idp.providers.base import CallResult, JsonTransport, Usage, parse_json_object
+from belegerfassung.corpus.files import DocumentInput
+from belegerfassung.errors import ConfigError, ResponseFormatError
+from belegerfassung.prompts import IMAGE_INSTRUCTION, wrap_text
+from belegerfassung.providers.base import CallResult, JsonTransport, Usage, parse_json_object
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"

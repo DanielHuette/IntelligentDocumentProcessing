@@ -5,12 +5,12 @@ import tempfile
 from collections.abc import Collection, Sequence
 from pathlib import Path
 
-from idp.corpus.files import document_input, write_files
-from idp.domain import LabeledDocument
-from idp.errors import IdpError
-from idp.report import Metrics, score
-from idp.rules import gate, needs_second_opinion
-from idp.systems import SYSTEMS_BY_KEY, Answer, Clients, Decision, answer, staged
+from belegerfassung.corpus.files import document_input, write_files
+from belegerfassung.domain import LabeledDocument
+from belegerfassung.errors import BelegerfassungError
+from belegerfassung.report import Metrics, score
+from belegerfassung.rules import gate, needs_second_opinion
+from belegerfassung.systems import SYSTEMS_BY_KEY, Answer, Clients, Decision, answer, staged
 
 ALLOWED_DROP = 1
 
@@ -51,9 +51,9 @@ def save_baseline(metrics: Metrics, path: Path) -> None:
 
 def verify(metrics: Metrics, baseline_correct: int) -> None:
     if metrics.wrongly_approved > 0:
-        raise IdpError(f"{metrics.wrongly_approved} faulty invoices would be booked")
+        raise BelegerfassungError(f"{metrics.wrongly_approved} faulty invoices would be booked")
     if metrics.route_correct < baseline_correct - ALLOWED_DROP:
-        raise IdpError(
+        raise BelegerfassungError(
             f"{metrics.route_correct} of {metrics.documents} documents routed correctly, "
             f"baseline is {baseline_correct}"
         )

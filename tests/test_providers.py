@@ -7,10 +7,15 @@ import httpx
 import pytest
 import respx
 
-from idp.corpus.files import DocumentInput
-from idp.errors import ConfigError, ProviderError, ResponseFormatError, TransientProviderError
-from idp.providers.base import JsonTransport, parse_json_object
-from idp.providers.clients import (
+from belegerfassung.corpus.files import DocumentInput
+from belegerfassung.errors import (
+    ConfigError,
+    ProviderError,
+    ResponseFormatError,
+    TransientProviderError,
+)
+from belegerfassung.providers.base import JsonTransport, parse_json_object
+from belegerfassung.providers.clients import (
     ANTHROPIC_URL,
     OPENROUTER_KEY_URL,
     OPENROUTER_URL,

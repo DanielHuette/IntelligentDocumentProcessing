@@ -10,12 +10,12 @@ from typing import Any
 
 import pytest
 
-from idp.cli import main
-from idp.domain import Classification
-from idp.parsing import extraction_from_payload, parse_amount
-from idp.rules import gate, needs_second_opinion
-from idp.samples import FRESH_NUMBERS
-from idp.workflow import (
+from belegerfassung.cli import main
+from belegerfassung.domain import Classification
+from belegerfassung.parsing import extraction_from_payload, parse_amount
+from belegerfassung.rules import gate, needs_second_opinion
+from belegerfassung.samples import FRESH_NUMBERS
+from belegerfassung.workflow import (
     CHECK_WORKFLOW_ID,
     MAX_CHARACTERS,
     MAX_UPLOAD_BYTES,
@@ -50,8 +50,8 @@ def test_workflow_connections_reference_existing_nodes(workflow: dict[str, Any])
 
 def test_workflows_reference_credentials_without_secrets() -> None:
     text = json.dumps(build_workflows())
-    assert "IDP Datenbank" in text
-    assert "IDP Anthropic" in text
+    assert "Belegerfassung Datenbank" in text
+    assert "Belegerfassung Anthropic" in text
     assert "sk-ant" not in text
     assert "password" not in text
 

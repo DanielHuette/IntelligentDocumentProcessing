@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from idp.domain import Amounts, DocumentType, Party, Vendor
-from idp.vendors import BANK_PARTY, BUYER, VENDORS
+from belegerfassung.domain import Amounts, DocumentType, Party, Vendor
+from belegerfassung.vendors import BANK_PARTY, BUYER, VENDORS
 
 CENT = Decimal("0.01")
 STANDARD_RATE = Decimal("0.19")

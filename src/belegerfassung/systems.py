@@ -7,15 +7,15 @@ from typing import Any
 
 import httpx
 
-from idp.config import Settings
-from idp.corpus.files import DocumentInput
-from idp.domain import Classification, Extraction, GateResult
-from idp.errors import ResponseFormatError
-from idp.parsing import classification_from_payload, extraction_from_payload
-from idp.prompts import system_prompt
-from idp.providers.base import CallResult, JsonTransport, Usage
-from idp.providers.clients import AnthropicClient, OpenRouterClient
-from idp.rules import gate, needs_second_opinion
+from belegerfassung.config import Settings
+from belegerfassung.corpus.files import DocumentInput
+from belegerfassung.domain import Classification, Extraction, GateResult
+from belegerfassung.errors import ResponseFormatError
+from belegerfassung.parsing import classification_from_payload, extraction_from_payload
+from belegerfassung.prompts import system_prompt
+from belegerfassung.providers.base import CallResult, JsonTransport, Usage
+from belegerfassung.providers.clients import AnthropicClient, OpenRouterClient
+from belegerfassung.rules import gate, needs_second_opinion
 
 ANTHROPIC = "Anthropic"
 OPENROUTER = "OpenRouter"

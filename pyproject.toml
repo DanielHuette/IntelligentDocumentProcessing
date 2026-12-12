@@ -1,7 +1,7 @@
 [project]
-name = "intelligent-document-processing"
+name = "ki-belegerfassung"
 version = "1.0.0"
-description = "Invoice intake that books only what it is sure about: Claude Haiku decides, Claude Sonnet takes the unsure cases, n8n runs it, every claim is measured."
+description = "Automatic AI document capture and invoice checking: sorts scanned stacks, files every document with the right customer and books only invoices it is sure about. Every claim is measured."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Daniel Hütte" }]
@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
-idp = "idp.cli:main"
+belegerfassung = "belegerfassung.cli:main"
 
 [dependency-groups]
 dev = [
@@ -33,7 +33,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/idp"]
+packages = ["src/belegerfassung"]
 
 [tool.ruff]
 line-length = 100
@@ -45,13 +45,13 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "PL", "PT", "C4", "R
 ignore = ["PLR0913", "PLR2004", "RUF001"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/idp/workflow.py" = ["E501"]
+"src/belegerfassung/workflow.py" = ["E501"]
 
 [tool.mypy]
 strict = true
 python_version = "3.12"
 mypy_path = "src"
-packages = ["idp"]
+packages = ["belegerfassung"]
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]

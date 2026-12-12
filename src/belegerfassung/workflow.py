@@ -4,18 +4,18 @@ import json
 import uuid
 from typing import Any
 
-from idp.domain import UNKNOWN_VENDOR, DocumentType
-from idp.parsing import THOUSANDS_GROUP_DIGITS
-from idp.prompts import IMAGE_INSTRUCTION, system_prompt
-from idp.rules import (
+from belegerfassung.domain import UNKNOWN_VENDOR, DocumentType
+from belegerfassung.parsing import THOUSANDS_GROUP_DIGITS
+from belegerfassung.prompts import IMAGE_INSTRUCTION, system_prompt
+from belegerfassung.rules import (
     ALLOWED_TAX_RATES,
     CONFIDENCE_THRESHOLD,
     SOFT_REASON_PREFIXES,
     SUM_TOLERANCE,
     TAX_TOLERANCE,
 )
-from idp.samples import FRESH_NUMBERS, SAMPLES
-from idp.systems import (
+from belegerfassung.samples import FRESH_NUMBERS, SAMPLES
+from belegerfassung.systems import (
     ANTHROPIC_PRICES,
     HAIKU,
     MAX_OUTPUT_TOKENS,
@@ -23,15 +23,15 @@ from idp.systems import (
     SYSTEMS,
     THINKING_OFF,
 )
-from idp.vendors import VENDORS
+from belegerfassung.vendors import VENDORS
 
-CHECK_PATH = "idp-pruefen"
-FIGURES_PATH = "idp-kennzahlen"
-CHECK_WORKFLOW_ID = "idpPruefen000001"
-FIGURES_WORKFLOW_ID = "idpKennzahlen001"
-PURGE_WORKFLOW_ID = "idpAufraeumen001"
-DATABASE_CREDENTIAL = {"id": "idpDatenbank0001", "name": "IDP Datenbank"}
-ANTHROPIC_CREDENTIAL = {"id": "idpAnthropic0001", "name": "IDP Anthropic"}
+CHECK_PATH = "belegerfassung-pruefen"
+FIGURES_PATH = "belegerfassung-kennzahlen"
+CHECK_WORKFLOW_ID = "belegPruefen0001"
+FIGURES_WORKFLOW_ID = "belegKennzahlen1"
+PURGE_WORKFLOW_ID = "belegAufraeumen1"
+DATABASE_CREDENTIAL = {"id": "belegDatenbank01", "name": "Belegerfassung Datenbank"}
+ANTHROPIC_CREDENTIAL = {"id": "belegAnthropic01", "name": "Belegerfassung Anthropic"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_CHARACTERS = 8000
 MIN_PDF_TEXT_CHARACTERS = 40
@@ -609,7 +609,9 @@ def check_workflow() -> dict[str, Any]:
             "={{ JSON.stringify({ problem: $('Eingang prüfen').first().json.problem }) }}",
             400,
         ),
-        _postgres("Tageslimit lesen", (660, 300), "select idp.documents_today() as today"),
+        _postgres(
+            "Tageslimit lesen", (660, 300), "select belegerfassung.documents_today() as today"
+        ),
         _if(
             "Unter Tageslimit?",
             (880, 300),
@@ -640,7 +642,7 @@ def check_workflow() -> dict[str, Any]:
         _postgres(
             "Speichern",
             (2860, 300),
-            "select * from idp.store_document($1::jsonb)",
+            "select * from belegerfassung.store_document($1::jsonb)",
             "={{ [JSON.stringify($json.row)] }}",
         ),
         _code("Antwort aufbereiten", (3080, 300), RESPONSE_JS),
@@ -667,20 +669,20 @@ def check_workflow() -> dict[str, Any]:
         ("Speichern", "Antwort aufbereiten", 0),
         ("Antwort aufbereiten", "Ergebnis senden", 0),
     )
-    return _workflow(CHECK_WORKFLOW_ID, "IDP – Rechnung prüfen", nodes, connections)
+    return _workflow(CHECK_WORKFLOW_ID, "Belegerfassung – Rechnung prüfen", nodes, connections)
 
 
 def figures_workflow() -> dict[str, Any]:
     nodes = [
         _webhook("Kennzahlen abrufen", FIGURES_PATH, "GET"),
-        _postgres("Kennzahlen lesen", (220, 300), "select idp.figures() as figures"),
+        _postgres("Kennzahlen lesen", (220, 300), "select belegerfassung.figures() as figures"),
         _respond("Kennzahlen senden", (440, 300), "={{ JSON.stringify($json.figures) }}", 200),
     ]
     connections = _connect(
         ("Kennzahlen abrufen", "Kennzahlen lesen", 0),
         ("Kennzahlen lesen", "Kennzahlen senden", 0),
     )
-    return _workflow(FIGURES_WORKFLOW_ID, "IDP – Kennzahlen", nodes, connections)
+    return _workflow(FIGURES_WORKFLOW_ID, "Belegerfassung – Kennzahlen", nodes, connections)
 
 
 def purge_workflow() -> dict[str, Any]:
@@ -692,10 +694,14 @@ def purge_workflow() -> dict[str, Any]:
             (0, 300),
             {"rule": {"interval": [{"field": "days", "triggerAtHour": 3}]}},
         ),
-        _postgres("Alte Ergebnisse löschen", (220, 300), "select idp.purge_old_documents()"),
+        _postgres(
+            "Alte Ergebnisse löschen", (220, 300), "select belegerfassung.purge_old_documents()"
+        ),
     ]
     connections = _connect(("Täglich", "Alte Ergebnisse löschen", 0))
-    return _workflow(PURGE_WORKFLOW_ID, "IDP – Alte Ergebnisse löschen", nodes, connections)
+    return _workflow(
+        PURGE_WORKFLOW_ID, "Belegerfassung – Alte Ergebnisse löschen", nodes, connections
+    )
 
 
 def _workflow(

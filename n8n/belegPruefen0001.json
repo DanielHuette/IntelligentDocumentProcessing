@@ -1,11 +1,11 @@
 {
-  "id": "idpPruefen000001",
-  "name": "IDP – Rechnung prüfen",
+  "id": "belegPruefen0001",
+  "name": "Belegerfassung – Rechnung prüfen",
   "nodes": [
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "idp-pruefen",
+        "path": "belegerfassung-pruefen",
         "responseMode": "responseNode",
         "options": {}
       },
@@ -17,7 +17,7 @@
         0,
         300
       ],
-      "webhookId": "bd315c50-8c77-5266-8fde-e2d548f8547f"
+      "webhookId": "302a6299-944d-5e0f-b13d-466b87777ef5"
     },
     {
       "parameters": {
@@ -86,7 +86,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select idp.documents_today() as today",
+        "query": "select belegerfassung.documents_today() as today",
         "options": {}
       },
       "id": "5ff01eba-b72f-5270-82c7-0f2b54300562",
@@ -99,8 +99,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "idpDatenbank0001",
-          "name": "IDP Datenbank"
+          "id": "belegDatenbank01",
+          "name": "Belegerfassung Datenbank"
         }
       },
       "alwaysOutputData": true,
@@ -253,8 +253,8 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "idpAnthropic0001",
-          "name": "IDP Anthropic"
+          "id": "belegAnthropic01",
+          "name": "Belegerfassung Anthropic"
         }
       },
       "retryOnFail": true,
@@ -341,8 +341,8 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "idpAnthropic0001",
-          "name": "IDP Anthropic"
+          "id": "belegAnthropic01",
+          "name": "Belegerfassung Anthropic"
         }
       },
       "retryOnFail": true,
@@ -366,7 +366,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select * from idp.store_document($1::jsonb)",
+        "query": "select * from belegerfassung.store_document($1::jsonb)",
         "options": {
           "queryReplacement": "={{ [JSON.stringify($json.row)] }}"
         }
@@ -381,8 +381,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "idpDatenbank0001",
-          "name": "IDP Datenbank"
+          "id": "belegDatenbank01",
+          "name": "Belegerfassung Datenbank"
         }
       },
       "alwaysOutputData": true,

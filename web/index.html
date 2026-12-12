@@ -131,7 +131,7 @@ tr.mark td { color:var(--text); background:rgba(220,178,92,.08); }
 <footer class="foot"><div class="wrap">Alle Lieferanten, Steuernummern und Bankdaten in den Beispielen sind erfunden. Telekom und Amazon Web Services erscheinen nur dem Namen nach.</div></footer>
 
 <script>
-const API = '/idp/api';
+const API = '/belegerfassung/api';
 const euro = (value) => value === null || value === undefined ? '–' : Number(value).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const dollar = (value, digits = 2) => `${Number(value).toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })} $`;
 const percent = (value) => `${Number(value).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
@@ -139,8 +139,8 @@ const escape = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&
 
 function sessionId() {
   try {
-    let id = sessionStorage.getItem('idp-sitzung');
-    if (!id) { id = crypto.randomUUID(); sessionStorage.setItem('idp-sitzung', id); }
+    let id = sessionStorage.getItem('belegerfassung-sitzung');
+    if (!id) { id = crypto.randomUUID(); sessionStorage.setItem('belegerfassung-sitzung', id); }
     return id;
   } catch (error) {
     return crypto.randomUUID();

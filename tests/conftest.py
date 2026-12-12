@@ -4,9 +4,9 @@ from decimal import Decimal
 
 import pytest
 
-from idp.config import Settings
-from idp.corpus import generate_corpus
-from idp.domain import Classification, Extraction, LabeledDocument
+from belegerfassung.config import Settings
+from belegerfassung.corpus import generate_corpus
+from belegerfassung.domain import Classification, Extraction, LabeledDocument
 
 
 @pytest.fixture
@@ -15,7 +15,7 @@ def settings() -> Settings:
         _env_file=None,
         anthropic_api_key="test-anthropic",
         openrouter_api_key="test-openrouter",
-        idp_db_passwort="test-db",
+        belegerfassung_db_passwort="test-db",
         max_attempts=2,
     )
 

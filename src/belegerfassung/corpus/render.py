@@ -4,8 +4,8 @@ import random
 from decimal import Decimal
 from xml.sax.saxutils import escape
 
-from idp.corpus.content import Draft, money, percent
-from idp.domain import DocumentFormat, DocumentType
+from belegerfassung.corpus.content import Draft, money, percent
+from belegerfassung.domain import DocumentFormat, DocumentType
 
 WIDTH = 78
 OCR_SWAPS = {
