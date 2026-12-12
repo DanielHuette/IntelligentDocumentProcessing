@@ -10,7 +10,7 @@ Aus einem Stapel Papier wird eine geordnete Ablage. Der eingescannte Stapel komm
 
 ![Demo: ein eingescannter Stapel wird getrennt, geordnet und den Kunden zugeordnet](docs/demo.gif)
 
-**Gemessen an 12 Stapeln mit 302 Seiten und 240 Dokumenten:** Claude Sonnet 5.5, im Betrieb eingesetzt, hat **jeden** Stapel richtig getrennt, **237 von 240** Dokumenten genau richtig erledigt (abgelegt, gebucht oder vorgelegt), **0** Dokumente falsch abgelegt oder gebucht und kostet **0,64 $ je 100 Seiten**. Zuerst Claude Haiku und nur bei unsicheren Stapeln Sonnet würde 0,45 $ kosten, hat aber 2 fehlerhafte Rechnungen gebucht; Stapel liest deshalb Sonnet allein. Einzelne Rechnungen: **0 fehlerhafte Rechnungen gebucht** bei 100 Dokumenten, 1,31 $ je 1.000.
+**Gemessen an 12 Stapeln mit 302 Seiten und 240 Dokumenten:** Claude Sonnet 5.5, im Betrieb eingesetzt, hat **jeden** Stapel richtig getrennt, **232 von 240** Dokumenten genau richtig erledigt (abgelegt, gebucht oder vorgelegt), **0** Dokumente falsch abgelegt oder gebucht und kostet **0,64 $ je 100 Seiten**. Jeder Fehler ist eine unnötige Prüfung, nie eine falsche Buchung. Zuerst Claude Haiku und nur bei unsicheren Stapeln Sonnet würde 0,40 $ kosten, hat aber eine fehlerhafte Rechnung gebucht; Stapel liest deshalb Sonnet allein. Einzelne Rechnungen: **0 fehlerhafte Rechnungen gebucht** bei 100 Dokumenten, 1,31 $ je 1.000.
 
 ## So wird ein Stapel verarbeitet
 
@@ -31,11 +31,11 @@ Jede Seite muss zu genau einem Dokument gehören, sonst geht der ganze Stapel zu
 
 | System | Richtig erledigt | Richtig getrennt | Art richtig | Kunde richtig | Falsch abgelegt oder gebucht | Unnötig geprüft | Kosten je 100 Seiten | Zeit je Stapel (Median) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Claude Sonnet 5.5** | 98,8 % | 100,0 % | 100,0 % | 99,6 % | 0 | 3 | 0,64 $ | 35,0 s |
-| Claude Haiku 5.5, unsichere Stapel an Claude Sonnet 5.5 | 97,9 % | 99,2 % | 99,2 % | 99,2 % | 2 | 2 | 0,45 $ | 51,0 s |
-| Claude Haiku 5.5 | 81,7 % | 98,8 % | 97,1 % | 98,8 % | 2 | 40 | 0,03 $ | 21,4 s |
+| **Claude Sonnet 5.5** | 96,7 % | 100,0 % | 99,6 % | 99,2 % | 0 | 8 | 0,64 $ | 34,0 s |
+| Claude Haiku 5.5, unsichere Stapel an Claude Sonnet 5.5 | 99,2 % | 100,0 % | 99,6 % | 100,0 % | 1 | 1 | 0,40 $ | 49,0 s |
+| Claude Haiku 5.5 | 87,5 % | 99,2 % | 98,3 % | 98,3 % | 3 | 26 | 0,03 $ | 21,4 s |
 
-Die zwei falschen Buchungen von Haiku sind zweiseitige Rechnungen: einmal hat es eine Rechnung mit der doppelten Rechnung auf der nächsten Seite zusammengelegt, einmal eine fehlende Umsatzsteuer-Nummer übersehen. Beides wirkte nicht unsicher, also hat die Stufenlösung Sonnet nicht gefragt. Kosten dieser Messung: 2,02 $. Rohantworten: [results/stapel/raw](results/stapel/raw).
+Die Stufenlösung bucht eine zweiseitige Rechnung ohne Umsatzsteuer-Nummer, weil Haiku sich sicher ist und Sonnet deshalb nie gefragt wird. Die acht unnötigen Prüfungen von Sonnet sind Rechnungen, die es für unvollständig hielt, also Fehler zur sicheren Seite. Der erste Lauf mit der vorigen Anweisung (Commit 8ff3fbb) zeigte dasselbe Bild: Sonnet 98,8 % und 0 falsch, Stufenlösung 97,9 % und 2 Fehlbuchungen. Kosten dieses Laufs: 2,03 $. Rohantworten: [results/stapel/raw](results/stapel/raw).
 
 ## So wird eine einzelne Rechnung entschieden
 

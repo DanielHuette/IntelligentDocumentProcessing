@@ -10,7 +10,7 @@ Turns a scanned pile of paper into filed records. The stack arrives as one PDF; 
 
 ![Demo: a scanned stack is split, sorted and filed by customer](docs/demo.gif)
 
-**Measured on 12 stacks with 302 pages and 240 documents:** Claude Sonnet 5.5, used in production, split **every** stack correctly, handled **237 of 240** documents exactly right (filed, booked or sent to review), filed or booked **0** documents wrongly and costs **$0.64 per 100 pages**. Claude Haiku first with Sonnet for unsure stacks would cost $0.45 but booked 2 faulty invoices, so stacks go to Sonnet alone. Single invoices: **0 faulty invoices booked** on 100 documents at $1.31 per 1,000.
+**Measured on 12 stacks with 302 pages and 240 documents:** Claude Sonnet 5.5, used in production, split **every** stack correctly, handled **232 of 240** documents exactly right (filed, booked or sent to review), filed or booked **0** documents wrongly and costs **$0.64 per 100 pages**. Every miss is a needless review, never a wrong booking. Claude Haiku first with Sonnet for unsure stacks would cost $0.40 but booked a faulty invoice, so stacks go to Sonnet alone. Single invoices: **0 faulty invoices booked** on 100 documents at $1.31 per 1,000.
 
 ## How a stack is processed
 
@@ -31,11 +31,11 @@ Every page has to belong to exactly one document, otherwise the whole stack goes
 
 | System | Handled right | Split right | Type right | Customer right | Filed or booked wrongly | Needless reviews | Cost per 100 pages | Median time per stack |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Claude Sonnet 5.5** | 98.8 % | 100.0 % | 100.0 % | 99.6 % | 0 | 3 | $0.64 | 35.0 s |
-| Claude Haiku 5.5, unsure stacks to Claude Sonnet 5.5 | 97.9 % | 99.2 % | 99.2 % | 99.2 % | 2 | 2 | $0.45 | 51.0 s |
-| Claude Haiku 5.5 | 81.7 % | 98.8 % | 97.1 % | 98.8 % | 2 | 40 | $0.03 | 21.4 s |
+| **Claude Sonnet 5.5** | 96.7 % | 100.0 % | 99.6 % | 99.2 % | 0 | 8 | $0.64 | 34.0 s |
+| Claude Haiku 5.5, unsure stacks to Claude Sonnet 5.5 | 99.2 % | 100.0 % | 99.6 % | 100.0 % | 1 | 1 | $0.40 | 49.0 s |
+| Claude Haiku 5.5 | 87.5 % | 99.2 % | 98.3 % | 98.3 % | 3 | 26 | $0.03 | 21.4 s |
 
-Haiku's two wrong bookings are two-page invoices: once it joined an invoice with the duplicate on the next page, once it missed a missing VAT ID. Neither looked uncertain, so the staged setup did not ask Sonnet. Total cost of this measurement: $2.02. Raw answers: [results/stapel/raw](results/stapel/raw).
+The staged setup books a two-page invoice without VAT ID because Haiku is sure about it, so Sonnet is never asked. Sonnet's eight needless reviews are invoices it judged incomplete, the safe side. The earlier run with the previous prompt (commit 8ff3fbb) gave the same picture: Sonnet 98.8 % and 0 wrong, staged 97.9 % and 2 faulty bookings. Cost of this run: $2.03. Raw answers: [results/stapel/raw](results/stapel/raw).
 
 ## How a single invoice is decided
 
