@@ -84,6 +84,8 @@ table { width:100%; border-collapse:collapse; font-size:15px; }
 th, td { padding:9px 10px; border-bottom:1px solid var(--feld); text-align:left; vertical-align:top; }
 th { color:var(--leise); font-weight:500; }
 td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+th.num { white-space:normal; }
+#stapel-messung td:first-child { min-width:230px; }
 .scroll { overflow-x:auto; }
 .neu { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:6px; background:var(--akzent); color:#fff; font-size:12px; font-weight:700; vertical-align:1px; }
 .kunden { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,8fr); gap:18px; margin-top:20px; }
@@ -468,7 +470,7 @@ function einzelTabelle(zeilen, markiert) {
   return kopf + zeilen.map((m) => `<tr${m.key === markiert ? ' class="markiert"' : ''}><td>${schutz(deutscheBezeichnung(m.label))}</td><td class="num">${prozent(m.route_accuracy)}</td><td class="num">${m.wrongly_approved}</td><td class="num">${m.needless_reviews}</td><td class="num">${dollar(m.cost_per_1000_usd)}</td><td class="num">${sekunden(m.latency_p50_ms)}</td></tr>`).join('');
 }
 function stapelTabelle(zeilen, markiert) {
-  const kopf = '<tr><th>System</th><th class="num">Richtig erledigt</th><th class="num">Richtig getrennt</th><th class="num">Art richtig</th><th class="num">Kunde richtig</th><th class="num">Falsch abgelegt oder gebucht</th><th class="num">Unnötig geprüft</th><th class="num">Kosten je 100 Seiten</th><th class="num">Zeit je Stapel</th></tr>';
+  const kopf = '<tr><th>System</th><th class="num">Richtig erledigt</th><th class="num">Getrennt</th><th class="num">Art</th><th class="num">Kunde</th><th class="num">Falsch abgelegt</th><th class="num">Unnötig geprüft</th><th class="num">Je 100 Seiten</th><th class="num">Je Stapel</th></tr>';
   return kopf + zeilen.map((m) => `<tr${m.key === markiert ? ' class="markiert"' : ''}><td>${schutz(deutscheBezeichnung(m.label))}</td><td class="num">${prozent(100 * m.outcome_correct / m.documents)}</td><td class="num">${prozent(100 * m.split_correct / m.documents)}</td><td class="num">${prozent(100 * m.type_correct / m.documents)}</td><td class="num">${prozent(100 * m.customer_correct / m.documents)}</td><td class="num">${m.wrongly_automatic}</td><td class="num">${m.needless_reviews}</td><td class="num">${dollar(m.cost_per_100_pages_usd)}</td><td class="num">${m.median_seconds_per_stack.toLocaleString('de-DE')} s</td></tr>`).join('');
 }
 async function ladeMessung() {
@@ -481,7 +483,7 @@ async function ladeMessung() {
   }
   if (stapelMessung && stapelMessung.systems.length) {
     const s = stapelMessung.systems[0];
-    document.getElementById('stapel-messung-text').textContent = `${s.stacks} erfundene Stapel mit zusammen ${s.pages} Seiten und ${s.documents} Dokumenten, die Hälfte gescannt, die Hälfte als PDF mit Text, mit bekannter richtiger Lösung: Seitengrenzen, Art, Kunde und ob gebucht, abgelegt oder vorgelegt werden muss. „Richtig erledigt“ heißt: Seiten richtig getrennt und genau das Richtige damit getan. Markiert ist die Lösung im Betrieb.`;
+    document.getElementById('stapel-messung-text').textContent = `${s.stacks} erfundene Stapel mit zusammen ${s.pages} Seiten und ${s.documents} Dokumenten, die Hälfte gescannt, die Hälfte als PDF mit Text, mit bekannter richtiger Lösung: Seitengrenzen, Art, Kunde und ob gebucht, abgelegt oder vorgelegt werden muss. „Richtig erledigt“ heißt: Seiten richtig getrennt und genau das Richtige damit getan. „Getrennt“, „Art“ und „Kunde“ zeigen, wie oft das jeweils stimmt; „Falsch abgelegt“ zählt Dokumente, die ohne Mensch abgelegt oder gebucht wurden, obwohl sie falsch erkannt waren oder zur Prüfung gehört hätten. Markiert ist die Lösung im Betrieb.`;
     document.getElementById('stapel-messung').innerHTML = stapelTabelle(stapelMessung.systems, stapelMessung.production);
   }
   if (messung) {
