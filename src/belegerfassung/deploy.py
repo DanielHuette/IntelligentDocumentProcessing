@@ -63,6 +63,8 @@ def database_ready() -> bool:
                 "exec",
                 DB_CONTAINER,
                 "pg_isready",
+                "-h",
+                "127.0.0.1",
                 "-U",
                 "belegerfassung",
                 "-d",

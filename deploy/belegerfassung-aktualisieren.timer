@@ -1,5 +1,5 @@
 [Unit]
-Description=Check GitHub for new commits of Intelligent Document Processing
+Description=Check GitHub for new commits of KI-Belegerfassung
 
 [Timer]
 OnBootSec=2min
