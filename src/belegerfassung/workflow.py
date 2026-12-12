@@ -464,7 +464,12 @@ function german(reason) {
     const inList = text.split(`is ${key},`).join(`is ${label},`);
     return inList.endsWith(`is ${key}`) ? inList.slice(0, -key.length) + label : inList;
   }, reason);
-  return Object.entries(LABELS).reduce((text, [en, de]) => text.split(en).join(de), typed);
+  const translated = Object.entries(LABELS).reduce((text, [en, de]) => text.split(en).join(de), typed);
+  return translated
+    .replace(/(Sicherheit bei der Dokumentart |Sicherheit beim Absender |Wahrscheinlichkeit )(\\d+(?:\\.\\d+)?)/g,
+      (match, label, value) => `${label}${Math.round(Number(value) * 100)} %`)
+    .replace(/\\d+\\.\\d{2}\\b/g,
+      (value) => Number(value).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 }
 """
 

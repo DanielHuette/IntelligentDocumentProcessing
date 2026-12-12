@@ -22,7 +22,8 @@ EXTRACTION_FIELDS = """\
 "tax_rate": VAT rate in percent as a number (19 for 19 %), or null,
 "tax": VAT amount as a number, or null,
 "gross": gross total as a number, or null,
-"summary": two short German sentences: what the document is about and what action it needs,
+"summary": two short German sentences on what the document is and what it is about \
+as printed (sender, subject, period, amount or due date); describe only, never advise,
 "notes": list of German remarks that the document itself prints and that are not booking \
 data (delivery notes, office hours, payment warnings); restate only what is printed, never add \
 advice, guesses or statements about the master data"""

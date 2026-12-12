@@ -167,10 +167,10 @@ def test_review_reasons_are_shown_in_german() -> None:
         "ROW", json.dumps(row)
     )
     assert run_node(script) == [
-        "Sicherheit bei der Dokumentart 0.70",
-        "Sicherheit beim Absender 0.60",
-        "Pflichtangaben der Rechnung unvollständig (Wahrscheinlichkeit 0.30)",
-        "Netto 100.00 + Steuer 19.00 ergibt nicht Brutto 128.00",
+        "Sicherheit bei der Dokumentart 70 %",
+        "Sicherheit beim Absender 60 %",
+        "Pflichtangaben der Rechnung unvollständig (Wahrscheinlichkeit 30 %)",
+        "Netto 100,00 + Steuer 19,00 ergibt nicht Brutto 128,00",
     ]
 
 
@@ -521,6 +521,11 @@ def test_stack_record_and_answer_take_the_reading_and_the_stored_status() -> Non
         ("document type is fraudulent_invoice", "Dokumentart ist Verdacht auf Scheinrechnung"),
         ("document type is quote, not invoice", "Dokumentart ist Angebot, keine Rechnung"),
         ("page split unclear", "Seitentrennung unklar"),
+        (
+            "net 11548.00 + tax 2194.12 != gross 13710.36",
+            "Netto 11.548,00 + Steuer 2.194,12 ergibt nicht Brutto 13.710,36",
+        ),
+        ("vendor confidence 0.7", "Sicherheit beim Absender 70 %"),
     ],
 )
 def test_reasons_of_stacks_are_shown_in_german(reason: str, german: str) -> None:
