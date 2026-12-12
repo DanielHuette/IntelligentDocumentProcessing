@@ -1,16 +1,43 @@
-# Intelligent Document Processing
+# KI-Belegerfassung
 
-[Deutsche Fassung](README.de.md) · [Live demo](https://daniel-huette.repocity.io/idp/)
+**Automatic AI document capture and invoice checking**
 
-![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fdaniel-huette.repocity.io%2Fidp%2Fstatus.json)
+[Deutsche Fassung](README.de.md) · [Live demo](https://daniel-huette.repocity.io/belegerfassung/)
 
-An accounts-payable inbox that books an invoice only when it is sure, and sends everything else to a person with the reason attached. Upload a PDF, a photo or plain text at **https://daniel-huette.repocity.io/idp/** and see the decision, the amounts, the summary and what this one document cost.
+![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fdaniel-huette.repocity.io%2Fbelegerfassung%2Fstatus.json)
 
-![Demo: a photographed invoice is uploaded and booked](docs/demo.gif)
+Turns a scanned pile of paper into filed records. The stack arrives as one PDF; the system splits it into documents, recognises invoices, delivery notes, contracts, reminders and more, files each one with the right customer through an n8n workflow and books an invoice only when totals, tax rate and mandatory fields are right. Everything else goes to a person with the reason attached. Try the 100-page sample stack or your own PDF at **https://daniel-huette.repocity.io/belegerfassung/**.
 
-**Measured on 100 documents:** the system in production booked **0 faulty invoices**, routed **100.0 %** correctly and costs **$1.31 per 1,000 documents**, 88 % less than Claude Sonnet alone for the same result. Claude Sonnet alone: 0 faulty bookings, 100.0 % correct, $10.79. Claude Haiku alone: 0 faulty bookings, 96.0 % correct, $0.54.
+![Demo: a scanned stack is split, sorted and filed by customer](docs/demo.gif)
 
-## How a document is decided
+**Measured on 12 stacks with 302 pages and 240 documents:** Claude Sonnet 5.5, used in production, split **every** stack correctly, handled **237 of 240** documents exactly right (filed, booked or sent to review), filed or booked **0** documents wrongly and costs **$0.64 per 100 pages**. Claude Haiku first with Sonnet for unsure stacks would cost $0.45 but booked 2 faulty invoices, so stacks go to Sonnet alone. Single invoices: **0 faulty invoices booked** on 100 documents at $1.31 per 1,000.
+
+## How a stack is processed
+
+```mermaid
+flowchart LR
+    A[Stack as one PDF, up to 30 pages] --> B[n8n: count pages, check limits]
+    B --> C[Claude Sonnet 5.5: page ranges, type, customer, amounts]
+    C --> D{Rules in code}
+    D -- every page once, all sure, all checks pass --> F[(PostgreSQL: filed with the customer / invoice booked)]
+    D -- anything else --> G[(Review queue with reasons)]
+```
+
+Every page has to belong to exactly one document, otherwise the whole stack goes to review ("page split unclear"). Invoices pass the same checks as single invoices below; scams, unknown senders and documents with a confidence below 0.85 are never filed automatically. The customer register on the demo page shows what the workflow filed for each customer in the visitor's session.
+
+### Stack results
+
+12 synthetic stacks (seed 8181), half scanned at low quality, half as text PDFs, with multi-page invoices and contracts, continuation pages, duplicates, faulty invoices and scams. "Handled right" means: page range right, and exactly the right thing done with it.
+
+| System | Handled right | Split right | Type right | Customer right | Filed or booked wrongly | Needless reviews | Cost per 100 pages | Median time per stack |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Claude Sonnet 5.5** | 98.8 % | 100.0 % | 100.0 % | 99.6 % | 0 | 3 | $0.64 | 35.0 s |
+| Claude Haiku 5.5, unsure stacks to Claude Sonnet 5.5 | 97.9 % | 99.2 % | 99.2 % | 99.2 % | 2 | 2 | $0.45 | 51.0 s |
+| Claude Haiku 5.5 | 81.7 % | 98.8 % | 97.1 % | 98.8 % | 2 | 40 | $0.03 | 21.4 s |
+
+Haiku's two wrong bookings are two-page invoices: once it joined an invoice with the duplicate on the next page, once it missed a missing VAT ID. Neither looked uncertain, so the staged setup did not ask Sonnet. Total cost of this measurement: $2.02. Raw answers: [results/stapel/raw](results/stapel/raw).
+
+## How a single invoice is decided
 
 ```mermaid
 flowchart LR
@@ -37,9 +64,9 @@ flowchart LR
 
 Claude Sonnet is asked only when every reason for review is uncertainty (a confidence below 0.85). A wrong total, an unknown supplier, a missing invoice number or a document that is no invoice goes to review without a second model.
 
-The thresholds, prompts and rules live once in the Python package. `idp workflow` writes the n8n workflows from it, and a test runs the JavaScript rules inside n8n against the Python rules on the same cases.
+The thresholds, prompts and rules live once in the Python package. `belegerfassung workflow` writes the n8n workflows from it, and a test runs the JavaScript rules inside n8n against the Python rules on the same cases.
 
-## Results
+## Single invoice results
 
 100 synthetic documents (seed 2027), 48 as text, 28 as PDF, 24 as photographed scan. The right answer is known for every document because the generator plants every fault on purpose: wrong totals, missing VAT ID, foreign tax rate, missing invoice number, unknown supplier, duplicates, plus credit notes, reminders, delivery notes, contracts, receipts, bank statements, e-mails and scams.
 
@@ -96,10 +123,10 @@ Everything runs on one Hostinger server:
 
 | Part | Where |
 |---|---|
-| Workflows | the server's n8n, generated by `idp workflow` |
+| Workflows | the server's n8n, generated by `belegerfassung workflow` |
 | Storage | PostgreSQL 17 in its own container ([deploy/schema.sql](deploy/schema.sql)) |
-| Page and upload | nginx behind Traefik at `/idp/` |
-| Public API | only `/idp/api/pruefen` and `/idp/api/kennzahlen`, rate-limited; the n8n editor is not exposed |
+| Page and upload | nginx behind Traefik at `/belegerfassung/` |
+| Public API | only `/belegerfassung/api/pruefen`, `/stapel`, `/kunden` and `/kennzahlen`, rate-limited; the n8n editor is not exposed |
 | Updates | a systemd timer checks GitHub every five minutes, runs lint, type check, tests and, when decisions changed, the quality gate, then deploys ([deploy/aktualisieren.sh](deploy/aktualisieren.sh)) |
 
 Uploaded files are discarded after reading. Results are deleted after seven days; only daily totals stay for the cost figures on the page.
@@ -108,25 +135,28 @@ Uploaded files are discarded after reading. Results are deleted after seven days
 
 ```bash
 uv sync
-cp .env.example .env              # ANTHROPIC_API_KEY, OPENROUTER_API_KEY
-uv run idp corpus                 # data/corpus.jsonl and the PDF and scan files
-uv run idp benchmark --systems haiku,sonnet --limit 10
-uv run idp report                 # results/benchmark.md and results/summary.json
-uv run idp workflow               # n8n/*.json
+cp .env.example .env                           # ANTHROPIC_API_KEY, OPENROUTER_API_KEY
+uv run belegerfassung corpus                   # data/corpus.jsonl and the PDF and scan files
+uv run belegerfassung benchmark --systems haiku,sonnet --limit 10
+uv run belegerfassung report                   # results/benchmark.md and results/summary.json
+uv run belegerfassung stacks                   # data/stacks.jsonl and the stack PDFs
+uv run belegerfassung stack-benchmark --budget 5
+uv run belegerfassung stack-report             # results/stapel/summary.json
+uv run belegerfassung workflow                 # n8n/*.json
 uv run pytest
 ```
 
-`idp benchmark` resumes where it stopped and stops before the OpenRouter key runs out (`--openrouter-reserve`). `idp quality` runs the quality gate, `idp deploy` updates the server.
+`belegerfassung benchmark` resumes where it stopped and stops before the OpenRouter key runs out (`--openrouter-reserve`). `belegerfassung quality` runs the quality gate, `belegerfassung deploy` updates the server.
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
-| `src/idp/` | corpus generator with PDF and scan rendering, model clients, rules, benchmark, report, quality gate, workflow builder, deployment |
+| `src/belegerfassung/` | corpus generator with PDF and scan rendering, model clients, rules, benchmark, report, quality gate, workflow builder, deployment |
 | `data/` | the measured documents and the quality set |
-| `results/` | raw answers per model, `summary.json`, tables |
+| `results/` | raw answers per model, `summary.json`, tables; `results/stapel/` for stacks |
 | `n8n/` | generated workflows |
-| `web/` | project page with upload |
+| `web/` | demo page with stack upload, single invoice check and customer register |
 | `deploy/` | database schema, containers, routes, update timer |
 | `tests/` | unit tests; JavaScript rules checked against Python |
 

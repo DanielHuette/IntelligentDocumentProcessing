@@ -1,16 +1,43 @@
-# Intelligent Document Processing
+# KI-Belegerfassung
 
-[English version](README.md) · [Live-Demo](https://daniel-huette.repocity.io/idp/)
+**Automatische KI-Belegerfassung & Rechnungsprüfung**
 
-![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fdaniel-huette.repocity.io%2Fidp%2Fstatus.json)
+[English version](README.md) · [Live-Demo](https://daniel-huette.repocity.io/belegerfassung/)
 
-Ein Rechnungseingang, der nur bucht, was sicher stimmt, und alles andere mit Begründung an einen Menschen gibt. Unter **https://daniel-huette.repocity.io/idp/** lässt sich ein PDF, ein Foto oder Text hochladen; angezeigt werden Entscheidung, Beträge, Kurzfassung und was dieses eine Dokument gekostet hat.
+![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fdaniel-huette.repocity.io%2Fbelegerfassung%2Fstatus.json)
 
-![Demo: eine abfotografierte Rechnung wird hochgeladen und gebucht](docs/demo.gif)
+Aus einem Stapel Papier wird eine geordnete Ablage. Der eingescannte Stapel kommt als ein PDF; das System trennt ihn in einzelne Dokumente, erkennt Rechnungen, Lieferscheine, Verträge, Mahnungen und mehr, legt jedes über einen n8n-Ablauf beim richtigen Kunden ab und bucht eine Rechnung nur, wenn Summen, Steuersatz und Pflichtangaben stimmen. Alles andere geht mit Begründung an einen Menschen. Unter **https://daniel-huette.repocity.io/belegerfassung/** lässt sich der Beispielstapel mit 100 Seiten oder ein eigenes PDF einlesen.
 
-**Gemessen an 100 Dokumenten:** Die Lösung im Betrieb hat **0 fehlerhafte Rechnungen gebucht**, **100,0 %** richtig entschieden und kostet **1,31 $ je 1.000 Dokumente**, 88 % weniger als Claude Sonnet allein bei gleichem Ergebnis. Claude Sonnet allein: 0 fehlerhaft gebucht, 100,0 % richtig, 10,79 $. Claude Haiku allein: 0 fehlerhaft gebucht, 96,0 % richtig, 0,54 $.
+![Demo: ein eingescannter Stapel wird getrennt, geordnet und den Kunden zugeordnet](docs/demo.gif)
 
-## So wird entschieden
+**Gemessen an 12 Stapeln mit 302 Seiten und 240 Dokumenten:** Claude Sonnet 5.5, im Betrieb eingesetzt, hat **jeden** Stapel richtig getrennt, **237 von 240** Dokumenten genau richtig erledigt (abgelegt, gebucht oder vorgelegt), **0** Dokumente falsch abgelegt oder gebucht und kostet **0,64 $ je 100 Seiten**. Zuerst Claude Haiku und nur bei unsicheren Stapeln Sonnet würde 0,45 $ kosten, hat aber 2 fehlerhafte Rechnungen gebucht; Stapel liest deshalb Sonnet allein. Einzelne Rechnungen: **0 fehlerhafte Rechnungen gebucht** bei 100 Dokumenten, 1,31 $ je 1.000.
+
+## So wird ein Stapel verarbeitet
+
+```mermaid
+flowchart LR
+    A[Stapel als ein PDF, bis 30 Seiten] --> B[n8n: Seiten zählen, Grenzen prüfen]
+    B --> C[Claude Sonnet 5.5: Seitenbereiche, Art, Kunde, Beträge]
+    C --> D{Regeln im Code}
+    D -- jede Seite genau einmal, alles sicher, alles bestanden --> F[(PostgreSQL: beim Kunden abgelegt / Rechnung gebucht)]
+    D -- sonst --> G[(Prüfwarteschlange mit Gründen)]
+```
+
+Jede Seite muss zu genau einem Dokument gehören, sonst geht der ganze Stapel zur Prüfung („Seitentrennung unklar“). Rechnungen durchlaufen dieselben Prüfungen wie einzelne Rechnungen unten; Scheinrechnungen, unbekannte Absender und Dokumente mit einer Sicherheit unter 0,85 werden nie automatisch abgelegt. Die Kundenverwaltung auf der Demo-Seite zeigt, was der Ablauf in der Sitzung des Besuchers bei welchem Kunden abgelegt hat.
+
+### Ergebnisse für Stapel
+
+12 erfundene Stapel (Startwert 8181), die Hälfte in schlechter Qualität gescannt, die Hälfte als PDF mit Text, mit mehrseitigen Rechnungen und Verträgen, Folgeseiten, Doppelten, fehlerhaften Rechnungen und Betrugsversuchen. „Richtig erledigt“ heißt: Seitenbereich richtig und genau das Richtige damit getan.
+
+| System | Richtig erledigt | Richtig getrennt | Art richtig | Kunde richtig | Falsch abgelegt oder gebucht | Unnötig geprüft | Kosten je 100 Seiten | Zeit je Stapel (Median) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Claude Sonnet 5.5** | 98,8 % | 100,0 % | 100,0 % | 99,6 % | 0 | 3 | 0,64 $ | 35,0 s |
+| Claude Haiku 5.5, unsichere Stapel an Claude Sonnet 5.5 | 97,9 % | 99,2 % | 99,2 % | 99,2 % | 2 | 2 | 0,45 $ | 51,0 s |
+| Claude Haiku 5.5 | 81,7 % | 98,8 % | 97,1 % | 98,8 % | 2 | 40 | 0,03 $ | 21,4 s |
+
+Die zwei falschen Buchungen von Haiku sind zweiseitige Rechnungen: einmal hat es eine Rechnung mit der doppelten Rechnung auf der nächsten Seite zusammengelegt, einmal eine fehlende Umsatzsteuer-Nummer übersehen. Beides wirkte nicht unsicher, also hat die Stufenlösung Sonnet nicht gefragt. Kosten dieser Messung: 2,02 $. Rohantworten: [results/stapel/raw](results/stapel/raw).
+
+## So wird eine einzelne Rechnung entschieden
 
 ```mermaid
 flowchart LR
@@ -37,9 +64,9 @@ flowchart LR
 
 Claude Sonnet wird nur gefragt, wenn jeder Prüfgrund eine Unsicherheit ist (eine Sicherheit unter 0,85). Falsche Summe, unbekannter Lieferant, fehlende Rechnungsnummer oder ein Dokument, das keine Rechnung ist, gehen ohne zweites Modell zur Prüfung.
 
-Grenzwerte, Anweisungen und Regeln stehen einmal im Python-Paket. `idp workflow` erzeugt daraus die n8n-Abläufe, und ein Test prüft die JavaScript-Regeln in n8n an denselben Fällen gegen die Python-Regeln.
+Grenzwerte, Anweisungen und Regeln stehen einmal im Python-Paket. `belegerfassung workflow` erzeugt daraus die n8n-Abläufe, und ein Test prüft die JavaScript-Regeln in n8n an denselben Fällen gegen die Python-Regeln.
 
-## Ergebnisse
+## Ergebnisse für einzelne Rechnungen
 
 100 erfundene Dokumente (Startwert 2027), 48 als Text, 28 als PDF, 24 als abfotografierter Scan. Die richtige Antwort ist für jedes Dokument bekannt, weil der Generator jeden Fehler absichtlich einbaut: falsche Summen, fehlende Umsatzsteuer-Nummer, ausländischer Steuersatz, fehlende Rechnungsnummer, unbekannter Lieferant, Doppelte, dazu Gutschriften, Mahnungen, Lieferscheine, Verträge, Quittungen, Kontoauszüge, E-Mails und Betrugsversuche.
 
@@ -96,10 +123,10 @@ Alles läuft auf einem Server bei Hostinger:
 
 | Teil | Wo |
 |---|---|
-| Abläufe | n8n auf dem Server, erzeugt von `idp workflow` |
+| Abläufe | n8n auf dem Server, erzeugt von `belegerfassung workflow` |
 | Speicher | PostgreSQL 17 im eigenen Behälter ([deploy/schema.sql](deploy/schema.sql)) |
-| Seite und Hochladen | nginx hinter Traefik unter `/idp/` |
-| Öffentliche Schnittstelle | nur `/idp/api/pruefen` und `/idp/api/kennzahlen`, mit Anfragebegrenzung; der n8n-Editor ist nicht erreichbar |
+| Seite und Hochladen | nginx hinter Traefik unter `/belegerfassung/` |
+| Öffentliche Schnittstelle | nur `/belegerfassung/api/pruefen`, `/stapel`, `/kunden` und `/kennzahlen`, mit Anfragebegrenzung; der n8n-Editor ist nicht erreichbar |
 | Aktualisierung | ein systemd-Zeitgeber prüft GitHub alle fünf Minuten, lässt Stilprüfung, Typprüfung, Tests und bei geänderten Entscheidungen die Qualitätsprüfung laufen und spielt erst dann auf ([deploy/aktualisieren.sh](deploy/aktualisieren.sh)) |
 
 Hochgeladene Dateien werden nach dem Auslesen verworfen. Ergebnisse werden nach sieben Tagen gelöscht; nur Tagessummen bleiben für die Kostenangaben auf der Seite.
@@ -108,25 +135,28 @@ Hochgeladene Dateien werden nach dem Auslesen verworfen. Ergebnisse werden nach 
 
 ```bash
 uv sync
-cp .env.example .env              # ANTHROPIC_API_KEY, OPENROUTER_API_KEY
-uv run idp corpus                 # data/corpus.jsonl sowie die PDF- und Scan-Dateien
-uv run idp benchmark --systems haiku,sonnet --limit 10
-uv run idp report                 # results/benchmark.de.md und results/summary.json
-uv run idp workflow               # n8n/*.json
+cp .env.example .env                           # ANTHROPIC_API_KEY, OPENROUTER_API_KEY
+uv run belegerfassung corpus                   # data/corpus.jsonl sowie die PDF- und Scan-Dateien
+uv run belegerfassung benchmark --systems haiku,sonnet --limit 10
+uv run belegerfassung report                   # results/benchmark.de.md und results/summary.json
+uv run belegerfassung stacks                   # data/stacks.jsonl und die Stapel-PDFs
+uv run belegerfassung stack-benchmark --budget 5
+uv run belegerfassung stack-report             # results/stapel/summary.json
+uv run belegerfassung workflow                 # n8n/*.json
 uv run pytest
 ```
 
-`idp benchmark` setzt dort fort, wo es aufgehört hat, und hält an, bevor der OpenRouter-Schlüssel leer ist (`--openrouter-reserve`). `idp quality` führt die Qualitätsprüfung aus, `idp deploy` aktualisiert den Server.
+`belegerfassung benchmark` setzt dort fort, wo es aufgehört hat, und hält an, bevor der OpenRouter-Schlüssel leer ist (`--openrouter-reserve`). `belegerfassung quality` führt die Qualitätsprüfung aus, `belegerfassung deploy` aktualisiert den Server.
 
 ## Aufbau
 
 | Pfad | Inhalt |
 |---|---|
-| `src/idp/` | Dokument-Generator mit PDF- und Scan-Erzeugung, Modell-Anbindungen, Regeln, Messung, Bericht, Qualitätsprüfung, Ablauf-Erzeugung, Aufspielen |
+| `src/belegerfassung/` | Dokument-Generator mit PDF- und Scan-Erzeugung, Modell-Anbindungen, Regeln, Messung, Bericht, Qualitätsprüfung, Ablauf-Erzeugung, Aufspielen |
 | `data/` | die gemessenen Dokumente und der Prüfsatz |
-| `results/` | Rohantworten je Modell, `summary.json`, Tabellen |
+| `results/` | Rohantworten je Modell, `summary.json`, Tabellen; `results/stapel/` für Stapel |
 | `n8n/` | erzeugte Abläufe |
-| `web/` | Projektseite mit Hochladen |
+| `web/` | Demo-Seite mit Stapel-Upload, Einzelprüfung und Kundenverwaltung |
 | `deploy/` | Datenbank-Schema, Behälter, Routen, Aktualisierungs-Zeitgeber |
 | `tests/` | Tests; JavaScript-Regeln gegen Python geprüft |
 
