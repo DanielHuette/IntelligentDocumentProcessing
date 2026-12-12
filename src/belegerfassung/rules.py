@@ -10,7 +10,9 @@ from belegerfassung.domain import (
     Extraction,
     GateResult,
     Route,
+    StackPart,
 )
+from belegerfassung.parsing import covers_every_page_once
 
 CONFIDENCE_THRESHOLD = 0.85
 ALLOWED_TAX_RATES: frozenset[Decimal] = frozenset({Decimal("0.19"), Decimal("0.07")})
@@ -87,4 +89,54 @@ SOFT_REASON_PREFIXES = (
 def needs_second_opinion(result: GateResult) -> bool:
     return bool(result.reasons) and all(
         reason.startswith(SOFT_REASON_PREFIXES) for reason in result.reasons
+    )
+
+
+NEVER_FILED_TYPES = frozenset({DocumentType.FRAUDULENT_INVOICE.value, "unrecognized"})
+PAGE_SPLIT_UNCLEAR = "page split unclear"
+
+
+def file_route(
+    classification: Classification,
+    extraction: Extraction,
+    booked_keys: Collection[str],
+    threshold: float = CONFIDENCE_THRESHOLD,
+) -> GateResult:
+    if classification.document_type == DocumentType.INVOICE:
+        return gate(classification, extraction, booked_keys, threshold)
+    if classification.document_type in NEVER_FILED_TYPES:
+        return GateResult(Route.NEEDS_REVIEW, (f"document type is {classification.document_type}",))
+    reasons: list[str] = []
+    if classification.document_type_confidence < threshold:
+        reasons.append(f"document type confidence {classification.document_type_confidence:.2f}")
+    if classification.vendor_key == UNKNOWN_VENDOR:
+        reasons.append("vendor is not in master data")
+    elif classification.vendor_confidence < threshold:
+        reasons.append(f"vendor confidence {classification.vendor_confidence:.2f}")
+    if reasons:
+        return GateResult(Route.NEEDS_REVIEW, tuple(reasons))
+    return GateResult(Route.FILED)
+
+
+def decide_stack(
+    parts: tuple[StackPart, ...], page_count: int, booked_keys: Collection[str]
+) -> tuple[GateResult, ...]:
+    if not covers_every_page_once(parts, page_count):
+        return tuple(GateResult(Route.NEEDS_REVIEW, (PAGE_SPLIT_UNCLEAR,)) for _ in parts)
+    booked = set(booked_keys)
+    results: list[GateResult] = []
+    for part in parts:
+        result = file_route(part.classification, part.extraction, booked)
+        key = duplicate_key(part.classification.vendor_key, part.extraction.invoice_number)
+        if result.route == Route.APPROVED and key is not None:
+            booked.add(key)
+        results.append(result)
+    return tuple(results)
+
+
+def stack_needs_second_opinion(parts: tuple[StackPart, ...], page_count: int) -> bool:
+    if not covers_every_page_once(parts, page_count):
+        return True
+    return any(
+        needs_second_opinion(file_route(part.classification, part.extraction, ())) for part in parts
     )

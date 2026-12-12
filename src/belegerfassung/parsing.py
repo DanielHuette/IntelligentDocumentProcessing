@@ -4,7 +4,13 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from belegerfassung.domain import UNKNOWN_VENDOR, Classification, DocumentType, Extraction
+from belegerfassung.domain import (
+    UNKNOWN_VENDOR,
+    Classification,
+    DocumentType,
+    Extraction,
+    StackPart,
+)
 from belegerfassung.errors import ResponseFormatError
 from belegerfassung.vendors import VENDORS_BY_KEY
 
@@ -86,3 +92,37 @@ def classification_from_payload(payload: dict[str, Any]) -> Classification:
         vendor_confidence=_probability(payload.get("vendor_confidence")),
         formally_complete_probability=_probability(payload.get("formally_complete_probability")),
     )
+
+
+def _page_number(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int | float) or value != int(value):
+        raise ResponseFormatError(f"page number {value!r} is not a whole number")
+    return int(value)
+
+
+def stack_parts_from_payload(payload: dict[str, Any]) -> tuple[StackPart, ...]:
+    entries = payload.get("documents")
+    if not isinstance(entries, list) or not entries:
+        raise ResponseFormatError("answer has no documents list")
+    parts: list[StackPart] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ResponseFormatError("every document entry must be an object")
+        parts.append(
+            StackPart(
+                first_page=_page_number(entry.get("first_page")),
+                last_page=_page_number(entry.get("last_page")),
+                classification=classification_from_payload(entry),
+                extraction=extraction_from_payload(entry),
+            )
+        )
+    return tuple(parts)
+
+
+def covers_every_page_once(parts: tuple[StackPart, ...], page_count: int) -> bool:
+    expected_first = 1
+    for part in parts:
+        if part.first_page != expected_first or part.last_page < part.first_page:
+            return False
+        expected_first = part.last_page + 1
+    return expected_first == page_count + 1

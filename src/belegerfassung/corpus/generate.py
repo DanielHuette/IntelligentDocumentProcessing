@@ -223,53 +223,59 @@ def generate_corpus(size: int = 100, seed: int = 2027) -> list[LabeledDocument]:
     return CorpusBuilder(seed).build(size)
 
 
-def _to_json(document: LabeledDocument) -> dict[str, object]:
-    truth = document.truth
+def ground_truth_json(truth: GroundTruth) -> dict[str, object]:
     amounts = truth.amounts
+    return {
+        "document_type": truth.document_type.value,
+        "vendor_key": truth.vendor_key,
+        "formally_complete": truth.formally_complete,
+        "invoice_number": truth.invoice_number,
+        "amounts": None
+        if amounts is None
+        else {
+            "net": str(amounts.net),
+            "tax_rate": str(amounts.tax_rate),
+            "tax": str(amounts.tax),
+            "gross": str(amounts.gross),
+        },
+        "route": truth.route.value,
+        "defects": [d.value for d in truth.defects],
+    }
+
+
+def ground_truth_from_json(truth: object) -> GroundTruth:
+    assert isinstance(truth, dict)
+    amounts = truth["amounts"]
+    return GroundTruth(
+        document_type=DocumentType(truth["document_type"]),
+        vendor_key=truth["vendor_key"],
+        formally_complete=bool(truth["formally_complete"]),
+        invoice_number=truth["invoice_number"],
+        amounts=None
+        if amounts is None
+        else Amounts(**{key: Decimal(value) for key, value in amounts.items()}),
+        route=Route(truth["route"]),
+        defects=tuple(Defect(d) for d in truth["defects"]),
+    )
+
+
+def _to_json(document: LabeledDocument) -> dict[str, object]:
     return {
         "doc_id": document.doc_id,
         "format": document.document_format.value,
         "channel": document.channel.value,
         "text": document.text,
-        "truth": {
-            "document_type": truth.document_type.value,
-            "vendor_key": truth.vendor_key,
-            "formally_complete": truth.formally_complete,
-            "invoice_number": truth.invoice_number,
-            "amounts": None
-            if amounts is None
-            else {
-                "net": str(amounts.net),
-                "tax_rate": str(amounts.tax_rate),
-                "tax": str(amounts.tax),
-                "gross": str(amounts.gross),
-            },
-            "route": truth.route.value,
-            "defects": [d.value for d in truth.defects],
-        },
+        "truth": ground_truth_json(document.truth),
     }
 
 
 def _from_json(raw: dict[str, object]) -> LabeledDocument:
-    truth = raw["truth"]
-    assert isinstance(truth, dict)
-    amounts = truth["amounts"]
     return LabeledDocument(
         doc_id=str(raw["doc_id"]),
         document_format=DocumentFormat(str(raw["format"])),
         channel=Channel(str(raw["channel"])),
         text=str(raw["text"]),
-        truth=GroundTruth(
-            document_type=DocumentType(truth["document_type"]),
-            vendor_key=truth["vendor_key"],
-            formally_complete=bool(truth["formally_complete"]),
-            invoice_number=truth["invoice_number"],
-            amounts=None
-            if amounts is None
-            else Amounts(**{key: Decimal(value) for key, value in amounts.items()}),
-            route=Route(truth["route"]),
-            defects=tuple(Defect(d) for d in truth["defects"]),
-        ),
+        truth=ground_truth_from_json(raw["truth"]),
     )
 
 

@@ -6,7 +6,7 @@ from typing import Any
 
 from belegerfassung.corpus.files import DocumentInput
 from belegerfassung.errors import ConfigError, ResponseFormatError
-from belegerfassung.prompts import IMAGE_INSTRUCTION, wrap_text
+from belegerfassung.prompts import IMAGE_INSTRUCTION, stack_instruction, wrap_text
 from belegerfassung.providers.base import CallResult, JsonTransport, Usage, parse_json_object
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
@@ -14,6 +14,7 @@ ANTHROPIC_VERSION = "2023-06-01"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key"
 JPEG = "image/jpeg"
+PDF = "application/pdf"
 
 
 def _base64(data: bytes) -> str:
@@ -21,6 +22,14 @@ def _base64(data: bytes) -> str:
 
 
 def anthropic_content(document: DocumentInput) -> list[dict[str, Any]]:
+    if document.pdf is not None:
+        return [
+            {
+                "type": "document",
+                "source": {"type": "base64", "media_type": PDF, "data": _base64(document.pdf)},
+            },
+            {"type": "text", "text": stack_instruction(document.page_count)},
+        ]
     if document.jpeg is not None:
         return [
             {

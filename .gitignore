@@ -9,3 +9,4 @@ __pycache__/
 dist/
 build/
 data/files/
+data/stacks/

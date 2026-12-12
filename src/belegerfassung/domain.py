@@ -81,6 +81,7 @@ class Defect(StrEnum):
 
 class Route(StrEnum):
     APPROVED = "approved"
+    FILED = "filed"
     NEEDS_REVIEW = "needs_review"
 
 
@@ -158,3 +159,26 @@ class Classification:
 class GateResult:
     route: Route
     reasons: tuple[str, ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True, slots=True)
+class StackPart:
+    first_page: int
+    last_page: int
+    classification: Classification
+    extraction: Extraction
+
+
+@dataclass(frozen=True, slots=True)
+class StackTruthPart:
+    first_page: int
+    last_page: int
+    truth: GroundTruth
+
+
+@dataclass(frozen=True, slots=True)
+class LabeledStack:
+    stack_id: str
+    channel: Channel
+    pages: tuple[str, ...]
+    parts: tuple[StackTruthPart, ...]

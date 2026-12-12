@@ -9,13 +9,22 @@ import httpx
 
 from belegerfassung.config import Settings
 from belegerfassung.corpus.files import DocumentInput
-from belegerfassung.domain import Classification, Extraction, GateResult
-from belegerfassung.errors import ResponseFormatError
-from belegerfassung.parsing import classification_from_payload, extraction_from_payload
-from belegerfassung.prompts import system_prompt
+from belegerfassung.domain import Classification, Extraction, GateResult, StackPart
+from belegerfassung.errors import ProviderError, ResponseFormatError
+from belegerfassung.parsing import (
+    classification_from_payload,
+    extraction_from_payload,
+    stack_parts_from_payload,
+)
+from belegerfassung.prompts import stack_system_prompt, system_prompt
 from belegerfassung.providers.base import CallResult, JsonTransport, Usage
 from belegerfassung.providers.clients import AnthropicClient, OpenRouterClient
-from belegerfassung.rules import gate, needs_second_opinion
+from belegerfassung.rules import (
+    decide_stack,
+    gate,
+    needs_second_opinion,
+    stack_needs_second_opinion,
+)
 
 ANTHROPIC = "Anthropic"
 OPENROUTER = "OpenRouter"
@@ -24,6 +33,7 @@ SONNET = "claude-sonnet-5-5"
 PRICES_CHECKED = "2026-12-11"
 MILLION = Decimal(1_000_000)
 MAX_OUTPUT_TOKENS = 1500
+STACK_MAX_OUTPUT_TOKENS = 24000
 OPENROUTER_MAX_TOKENS = 4000
 THINKING_OFF: dict[str, dict[str, str]] = {
     HAIKU: {"type": "disabled"},
@@ -149,6 +159,61 @@ def staged(first: Answer, second: Callable[[], Answer], booked: Collection[str])
     return Decision(
         gate(escalated.classification, escalated.extraction, booked),
         escalated,
+        first.latency_ms + escalated.latency_ms,
+        first.cost_usd + escalated.cost_usd,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class StackAnswer:
+    parts: tuple[StackPart, ...]
+    latency_ms: float
+    cost_usd: Decimal
+
+
+def call_stack(spec: SystemSpec, clients: Clients, stack: DocumentInput) -> CallResult:
+    if spec.provider != ANTHROPIC:
+        raise ProviderError(f"{spec.label} cannot read a PDF stack in this project")
+    return clients.anthropic().complete(
+        spec.model,
+        stack_system_prompt(),
+        stack,
+        STACK_MAX_OUTPUT_TOKENS,
+        THINKING_OFF[spec.model],
+    )
+
+
+def stack_answer(spec: SystemSpec, result: CallResult) -> StackAnswer:
+    try:
+        parts = stack_parts_from_payload(result.payload)
+    except ResponseFormatError:
+        parts = ()
+    return StackAnswer(parts, result.latency_ms, ANTHROPIC_PRICES[spec.model].cost(result.usage))
+
+
+@dataclass(frozen=True, slots=True)
+class StackDecision:
+    answer: StackAnswer
+    results: tuple[GateResult, ...]
+    escalated: bool
+    latency_ms: float
+    cost_usd: Decimal
+
+
+def staged_stack(
+    first: StackAnswer,
+    second: Callable[[], StackAnswer],
+    page_count: int,
+    booked: Collection[str],
+) -> StackDecision:
+    if not stack_needs_second_opinion(first.parts, page_count):
+        results = decide_stack(first.parts, page_count, booked)
+        return StackDecision(first, results, False, first.latency_ms, first.cost_usd)
+    escalated = second()
+    return StackDecision(
+        escalated,
+        decide_stack(escalated.parts, page_count, booked),
+        True,
         first.latency_ms + escalated.latency_ms,
         first.cost_usd + escalated.cost_usd,
     )

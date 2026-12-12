@@ -11,11 +11,23 @@ from belegerfassung.benchmark import run_system, spent_usd
 from belegerfassung.config import Settings
 from belegerfassung.corpus import generate_corpus, load_corpus, write_corpus
 from belegerfassung.corpus.files import write_files
+from belegerfassung.corpus.stacks import (
+    load_stacks,
+    measurement_stacks,
+    write_stacks,
+)
 from belegerfassung.deploy import deploy, write_status
 from belegerfassung.domain import LabeledDocument
 from belegerfassung.errors import BelegerfassungError
 from belegerfassung.quality import load_baseline, measure, save_baseline, verify
 from belegerfassung.report import evaluate, systems_with_answers, write_report
+from belegerfassung.stack_measurement import (
+    STACK_SYSTEMS,
+    evaluate_stacks,
+    run_stacks,
+    write_stack_summary,
+)
+from belegerfassung.stack_measurement import spent_usd as stack_spent_usd
 from belegerfassung.systems import (
     ANTHROPIC,
     OPENROUTER,
@@ -34,6 +46,9 @@ QUALITY_PACK = Path("data/quality.jsonl")
 QUALITY_BASELINE = Path("results/quality_baseline.json")
 RESULTS = Path("results")
 WORKFLOWS = Path("n8n")
+STACKS = Path("data/stacks.jsonl")
+STACK_FILES = Path("data/stacks")
+STACK_RESULTS = Path("results/stapel")
 QUALITY_PACK_SIZE = 50
 QUALITY_PACK_SEED = 3030
 
@@ -111,6 +126,50 @@ def cmd_report(args: argparse.Namespace) -> None:
     print((args.results / "benchmark.md").read_text(encoding="utf-8"))
 
 
+def cmd_stacks(args: argparse.Namespace) -> None:
+    stacks = measurement_stacks()
+    write_stacks(stacks, args.out, args.files)
+    pages = sum(len(stack.pages) for stack in stacks)
+    print(f"{len(stacks)} stacks with {pages} pages written to {args.out} and {args.files}")
+
+
+def cmd_stack_benchmark(args: argparse.Namespace) -> None:
+    keys = args.systems.split(",")
+    unknown = [key for key in keys if key not in STACK_SYSTEMS]
+    if unknown:
+        raise BelegerfassungError(
+            f"unknown systems: {', '.join(unknown)}; choose from {', '.join(STACK_SYSTEMS)}"
+        )
+    stacks = load_stacks(args.corpus)
+    clients = Clients(_settings(args.env_file))
+    raw = args.results / "raw"
+    try:
+        for key in keys:
+            answered = run_stacks(
+                SYSTEMS_BY_KEY[key],
+                stacks,
+                args.files,
+                clients,
+                raw,
+                budget_usd=Decimal(args.budget),
+            )
+            print(f"{key}: {answered} stacks answered")
+    finally:
+        clients.close()
+
+
+def cmd_stack_report(args: argparse.Namespace) -> None:
+    raw = args.results / "raw"
+    metrics = evaluate_stacks(load_stacks(args.corpus), raw)
+    write_stack_summary(metrics, stack_spent_usd(raw), args.results / "summary.json")
+    for entry in metrics:
+        print(
+            f"{entry.label}: {entry.outcome_correct}/{entry.documents} right, "
+            f"{entry.split_correct} split right, {entry.wrongly_automatic} wrongly automatic, "
+            f"{entry.cost_per_100_pages_usd} USD per 100 pages"
+        )
+
+
 def cmd_workflow(args: argparse.Namespace) -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     for workflow in build_workflows():
@@ -143,6 +202,27 @@ def cmd_deploy(args: argparse.Namespace) -> None:
 
 def cmd_status(args: argparse.Namespace) -> None:
     write_status(args.result == "passed", args.commit)
+
+
+def _add_stack_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    stacks = sub.add_parser("stacks", help="generate the labeled scanned stacks for measuring")
+    stacks.add_argument("--out", type=Path, default=STACKS)
+    stacks.add_argument("--files", type=Path, default=STACK_FILES)
+    stacks.set_defaults(func=cmd_stacks)
+
+    stack_bench = sub.add_parser("stack-benchmark", help="answer the stacks with Haiku and Sonnet")
+    stack_bench.add_argument("--corpus", type=Path, default=STACKS)
+    stack_bench.add_argument("--files", type=Path, default=STACK_FILES)
+    stack_bench.add_argument("--results", type=Path, default=STACK_RESULTS)
+    stack_bench.add_argument("--systems", default=",".join(STACK_SYSTEMS))
+    stack_bench.add_argument("--budget", default="5.00", help="stop at this spend in USD")
+    stack_bench.add_argument("--env-file", type=Path, default=Path(".env"))
+    stack_bench.set_defaults(func=cmd_stack_benchmark)
+
+    stack_report = sub.add_parser("stack-report", help="score stored stack answers")
+    stack_report.add_argument("--corpus", type=Path, default=STACKS)
+    stack_report.add_argument("--results", type=Path, default=STACK_RESULTS)
+    stack_report.set_defaults(func=cmd_stack_report)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -186,6 +266,8 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--corpus", type=Path, default=CORPUS)
     report.add_argument("--results", type=Path, default=RESULTS)
     report.set_defaults(func=cmd_report)
+
+    _add_stack_commands(sub)
 
     workflow = sub.add_parser("workflow", help="write the n8n workflows")
     workflow.add_argument("--out", type=Path, default=WORKFLOWS)

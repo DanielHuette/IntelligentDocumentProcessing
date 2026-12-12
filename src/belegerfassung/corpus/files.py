@@ -34,6 +34,8 @@ SUFFIXES = {Channel.PDF: ".pdf", Channel.SCAN: ".jpg"}
 class DocumentInput:
     text: str | None = None
     jpeg: bytes | None = None
+    pdf: bytes | None = None
+    page_count: int = 0
 
 
 def _wrapped_lines(text: str) -> list[str]:
@@ -44,23 +46,30 @@ def _wrapped_lines(text: str) -> list[str]:
     ]
 
 
-def render_pdf(text: str) -> bytes:
+def render_pdf_pages(pages: tuple[str, ...] | list[str]) -> bytes:
     if PDF_FONT not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont(PDF_FONT, str(FONT_PATH)))
     buffer = io.BytesIO()
     canvas = Canvas(buffer, pagesize=A4, invariant=True)
     _, height = A4
-    y = height - PDF_MARGIN
-    canvas.setFont(PDF_FONT, PDF_FONT_SIZE)
-    for line in _wrapped_lines(text):
-        if y < PDF_MARGIN:
+    for page_number, text in enumerate(pages):
+        if page_number:
             canvas.showPage()
-            canvas.setFont(PDF_FONT, PDF_FONT_SIZE)
-            y = height - PDF_MARGIN
-        canvas.drawString(PDF_MARGIN, y, line)
-        y -= PDF_LINE_HEIGHT
+        y = height - PDF_MARGIN
+        canvas.setFont(PDF_FONT, PDF_FONT_SIZE)
+        for line in _wrapped_lines(text):
+            if y < PDF_MARGIN:
+                canvas.showPage()
+                canvas.setFont(PDF_FONT, PDF_FONT_SIZE)
+                y = height - PDF_MARGIN
+            canvas.drawString(PDF_MARGIN, y, line)
+            y -= PDF_LINE_HEIGHT
     canvas.save()
     return buffer.getvalue()
+
+
+def render_pdf(text: str) -> bytes:
+    return render_pdf_pages([text])
 
 
 def render_scan(text: str, rng: random.Random) -> bytes:
